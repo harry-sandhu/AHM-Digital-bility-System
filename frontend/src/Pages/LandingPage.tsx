@@ -82,6 +82,30 @@ const TearStrip: React.FC<{ toward: "paper" | "highway" }> = ({ toward }) => (
   </svg>
 );
 
+const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
+  <svg viewBox="0 0 64 32" className={className} aria-hidden="true">
+    <g fill="currentColor">
+      <rect x="2" y="12" width="30" height="14" rx="2" />
+      <rect x="32" y="15" width="15" height="11" rx="2" />
+      <rect x="38" y="8" width="8" height="8" rx="1.5" />
+      <circle cx="11" cy="27" r="3.6" />
+      <circle cx="25" cy="27" r="3.6" />
+      <circle cx="40" cy="27" r="3.6" />
+    </g>
+    <rect x="46" y="18" width="2.6" height="2.6" rx="0.8" fill="#f5720f" />
+  </svg>
+);
+
+const HighwayLane: React.FC<{ overlay?: boolean }> = ({ overlay = false }) => (
+  <div className={`landing-highway__lane ${overlay ? "landing-highway__lane--overlay" : ""}`} aria-hidden="true">
+    <div className="landing-highway__traffic">
+      <TruckSilhouette className="landing-highway__truck landing-highway__truck--1" />
+      <TruckSilhouette className="landing-highway__truck landing-highway__truck--2" />
+      <TruckSilhouette className="landing-highway__truck landing-highway__truck--3" />
+    </div>
+  </div>
+);
+
 const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-paper-50">
@@ -112,7 +136,7 @@ const LandingPage: React.FC = () => {
             done right.
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-brand-100/90">
-            AHM Bilty System replaces the pen-and-carbon-paper consignment note with a fast, accurate
+            Apnibilty replaces the pen-and-carbon-paper consignment note with a fast, accurate
             digital one - built for transporters, drivers and businesses who still need it to look and
             work like the bilty book they already trust.
           </p>
@@ -132,7 +156,7 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        <div className="landing-highway__lane" aria-hidden="true" />
+        <HighwayLane overlay />
       </div>
       <TearStrip toward="paper" />
 
@@ -219,9 +243,10 @@ const LandingPage: React.FC = () => {
             </Link>
           </div>
         </section>
+        <HighwayLane />
         <footer className="relative z-10 border-t border-white/10">
           <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-brand-100/60">
-            &copy; {new Date().getFullYear()} AHM Transport Service. All rights reserved.
+            &copy; {new Date().getFullYear()} Apnibilty, by AHM Transport Service. All rights reserved.
           </div>
         </footer>
       </div>

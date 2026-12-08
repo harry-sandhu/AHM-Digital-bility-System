@@ -39,7 +39,7 @@ const HomePage: React.FC = () => {
     {
       title: "Role",
       value: user?.role ? user.role.toUpperCase() : "—",
-      description: "Your access level in the AHM Bilty System.",
+      description: "Your access level in Apnibilty.",
     },
     {
       title: "Workflow",
