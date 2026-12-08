@@ -305,7 +305,7 @@ def _norm_text(t):
 
 # --------------------------------------------------------------- extract ---
 
-_STOP_ADDR = re.compile(r"^(mob|gstin|gst\s*no|st\w{2,4}\s*name|msme|cin\s*[UL]\d|e-?\s?mail|pan\b|udyam|code\s*:|place\s*of\s*supply)", re.I)
+_STOP_ADDR = re.compile(r"^(mob|gstin|gst\s*no|st\w{2,4}\s*name|msme|cin\s*[UL]\d|e-?\s?mail|pan\b|party\s*pan|udyam|code\s*:|place\s*of\s*supply)", re.I)
 _LABELS = re.compile(r"motor|vehicle|terms|bill\s*of|delivery|dispatch|destination|mode|reference|other|buyer", re.I)
 
 
@@ -555,17 +555,45 @@ def extract(boxes):
                     warn.append(w)
 
     # ---- consignee: the "Consignee (Ship to)" block, or (when the invoice has none) the Buyer (Bill to) ----
-    party_lbl, bottom = None, None
+    # Usually Buyer and Consignee are two blocks stacked one above the other (Buyer's y0 is below
+    # Consignee's, or vice versa). Some layouts print them side by side on the same line instead
+    # ("Billed to" / "Shipped to" as two columns) - there, the other label's y0 is not "below" this
+    # one at all, and bounding the region by it collapses to nothing. Detect that and split
+    # left/right by the midpoint between the two labels' columns instead of top/bottom.
+    same_row = bool(
+        cons_lbl and buyer_lbl and abs(cons_lbl.y0 - buyer_lbl.y0) < max(cons_lbl.h, buyer_lbl.h, 10)
+    )
+
+    def _column_bounds(label, other):
+        if other.x0 < label.x0:
+            return (other.x1 + label.x0) / 2, 1e9
+        return -1e9, (label.x1 + other.x0) / 2
+
+    def _inline_party_name(label):
+        """A label like "Shipped to : MAYUR ENGINEERS" carries the party's name inline (same
+        token as the label itself, found this way when OCR/pdftotext joins a short value onto
+        its label), rather than leaving it to the line below as most invoices do."""
+        m = re.search(r":\s*(.+)$", label.text)
+        return tidy(m.group(1)) if m and len(m.group(1).strip()) > 1 else None
+
+    party_lbl, bottom, region_x0, region_x1 = None, None, -1e9, left_x1
     if cons_lbl:
         party_lbl = cons_lbl
-        bottom = buyer_lbl.y0 - 2 if buyer_lbl else cons_lbl.y1 + 200
+        if same_row:
+            bottom = (desc_hdr.y0 - 2) if desc_hdr else cons_lbl.y1 + 260
+            region_x0, region_x1 = _column_bounds(cons_lbl, buyer_lbl)
+        else:
+            bottom = buyer_lbl.y0 - 2 if buyer_lbl else cons_lbl.y1 + 200
     elif buyer_lbl:
         party_lbl = buyer_lbl
         bottom = (desc_hdr.y0 - 2) if desc_hdr else buyer_lbl.y1 + 260
         warn.append("consignee: this invoice has no Ship-to block, so the Buyer (Bill to) was used - please check it")
     if party_lbl:
-        block = page.region(x1=left_x1, y0=party_lbl.y1 - 1, y1=bottom)
+        block = page.region(x0=region_x0, x1=region_x1, y0=party_lbl.y1 - 1, y1=bottom)
         lines = _block_lines(block)
+        inline_name = _inline_party_name(party_lbl)
+        if inline_name:
+            lines = [inline_name] + lines
         if lines:
             name, addr, mobile, gst = _party(lines)
             buyer_addr = addr
@@ -580,9 +608,17 @@ def extract(boxes):
             elif cons_lbl and buyer_lbl and name:
                 # The Ship-to block can leave the GSTIN out and print it only under Buyer (Bill to):
                 # take it from there when that is the same party.
-                bblock = page.region(x1=left_x1, y0=buyer_lbl.y1 - 1,
-                                     y1=(desc_hdr.y0 - 2) if desc_hdr else buyer_lbl.y1 + 260)
+                if same_row:
+                    bx0, bx1 = _column_bounds(buyer_lbl, cons_lbl)
+                    bblock = page.region(x0=bx0, x1=bx1, y0=buyer_lbl.y1 - 1,
+                                         y1=(desc_hdr.y0 - 2) if desc_hdr else buyer_lbl.y1 + 260)
+                else:
+                    bblock = page.region(x1=left_x1, y0=buyer_lbl.y1 - 1,
+                                         y1=(desc_hdr.y0 - 2) if desc_hdr else buyer_lbl.y1 + 260)
                 blines = _block_lines(bblock)
+                binline_name = _inline_party_name(buyer_lbl)
+                if binline_name:
+                    blines = [binline_name] + blines
                 if blines:
                     bname, _, _, bgst = _party(blines)
                     if bgst[0] and bname and _letters(bname)[:10] == _letters(name)[:10]:
@@ -752,10 +788,10 @@ def extract(boxes):
             # any other goods: the item names ("1 ADF R-105" -> "ADF R-105"), up to three
             names_found = []
             for i in region:
-                # drop the row number ("1 ADF R-105"); OCR sometimes glues it on: "1ADF R-105"
+                # drop the row number ("1 ADF R-105", "1. RND ..."); OCR sometimes glues it on: "1ADF R-105"
                 # (the first item row is always number 1)
-                name = re.sub(r"^(?:\d+\s+|1(?=[A-Z]))", "", i.text.strip())
-                numbered = bool(re.match(r"^\d+\s*[A-Za-z]", i.text.strip()))
+                name = re.sub(r"^(?:\d+\.?\s+|1(?=[A-Z]))", "", i.text.strip())
+                numbered = bool(re.match(r"^\d+\.?\s*[A-Za-z]", i.text.strip()))
                 name = re.sub(r"[-\s]+\d{6,}$", "", name)          # "SODIUM SILICATE-LQ-28391900" -> "...-LQ"
                 if (re.search(r"[A-Za-z]{2}", name) and not name.startswith("(") and len(name) <= 40
                         and (numbered or not names_found)
