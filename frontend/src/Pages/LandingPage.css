@@ -1,0 +1,133 @@
+/* AHM Bilty System landing page - the digitized consignment note:
+   a night highway (where the bilty is born) meeting ledger paper
+   (where it lives once it's written up). */
+
+.landing-highway {
+    position: relative;
+    background: linear-gradient(180deg, #0a151f 0%, #101f2e 58%, #152d42 100%);
+    overflow: hidden;
+}
+
+.landing-highway::before {
+    content: "";
+    position: absolute;
+    inset: -20% -10% auto -10%;
+    height: 70%;
+    background: radial-gradient(
+        closest-side,
+        rgba(245, 114, 15, 0.26),
+        rgba(245, 114, 15, 0) 70%
+    );
+    animation: headlight-pulse 7s ease-in-out infinite;
+}
+
+.landing-highway__lane {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 34px;
+    background-color: #1a222c;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+}
+
+.landing-highway__lane::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 4px;
+    transform: translateY(-50%);
+    background-image: repeating-linear-gradient(
+        90deg,
+        #f5720f 0 42px,
+        transparent 42px 78px
+    );
+    animation: lane-dash 1.6s linear infinite;
+}
+
+@keyframes lane-dash {
+    from {
+        background-position-x: 0;
+    }
+    to {
+        background-position-x: -78px;
+    }
+}
+
+@keyframes headlight-pulse {
+    0%,
+    100% {
+        opacity: 0.6;
+        transform: translateX(0);
+    }
+    50% {
+        opacity: 1;
+        transform: translateX(3%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-highway::before,
+    .landing-highway__lane::before {
+        animation: none !important;
+    }
+}
+
+/* Ledger paper: a faint ruled sheet under the "who/what/how" sections. */
+.landing-ledger {
+    background-color: #fdfbf5;
+    background-image: repeating-linear-gradient(
+        180deg,
+        rgba(16, 31, 46, 0.045) 0,
+        rgba(16, 31, 46, 0.045) 1px,
+        transparent 1px,
+        transparent 34px
+    );
+}
+
+/* Rubber-stamp badges for "who it's for". */
+.stamp {
+    position: relative;
+    border-radius: 9999px;
+    border: 3px solid currentColor;
+    transition: transform 0.2s ease;
+}
+
+.stamp::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 9999px;
+    border: 1px dashed currentColor;
+    opacity: 0.55;
+}
+
+.stamp:hover {
+    transform: rotate(0deg) scale(1.035);
+}
+
+/* Perforated tear strip between the highway and the paper. */
+.landing-tear {
+    display: block;
+    width: 100%;
+    height: 34px;
+}
+
+.landing-tear--to-paper {
+    background-color: #152d42;
+}
+
+.landing-tear--to-paper path {
+    fill: #fdfbf5;
+}
+
+.landing-tear--to-highway {
+    background-color: #fdfbf5;
+}
+
+.landing-tear--to-highway path {
+    fill: #0a151f;
+}

@@ -1,153 +1,196 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import BrandMark from "../components/BrandMark";
+import "./LandingPage.css";
+
+const AUDIENCE: Array<{ no: string; title: string; description: string; ink: string }> = [
+  {
+    no: "01",
+    title: "Transporters",
+    description: "Run your whole fleet's paperwork from one place - generate, track and print every bilty you issue.",
+    ink: "text-brand-700",
+  },
+  {
+    no: "02",
+    title: "Drivers",
+    description: "Get your bilty filled out and printed fast, right before you're back on the road.",
+    ink: "text-danger-600",
+  },
+  {
+    no: "03",
+    title: "Businesses",
+    description: "Shippers and consignors who need a proper, reliable consignment note for every dispatch.",
+    ink: "text-accent-600",
+  },
+];
 
 const FEATURES: Array<{ title: string; description: string }> = [
   {
     title: "Generate a bilty in minutes",
-    description:
-      "Reserve a consignment number, fill in the details, and your bilty is ready to print - no paperwork, no manual numbering.",
+    description: "Reserve a consignment number, fill in the details, and it's ready to print - no manual numbering, no re-typing.",
   },
   {
     title: "Scan a bill to auto-fill",
-    description:
-      "Snap a photo or upload a PDF of the invoice and the form fills itself - lorry number, weight, GSTIN, addresses and more.",
+    description: "Photograph or upload the invoice and the form fills itself - lorry number, weight, GSTIN, addresses and more.",
   },
   {
     title: "Original & Duplicate, printed right",
-    description:
-      "Print the Original and Duplicate copies in one go, formatted to match your existing physical bilty book.",
-  },
-  {
-    title: "Role-based access",
-    description:
-      "Separate logins for super admin, admin and drivers/users, so everyone sees only what they need to.",
+    description: "Print both copies in one go, formatted to match the physical bilty book your drivers already carry.",
   },
   {
     title: "Nothing gets lost",
-    description:
-      "Every change to a printed or expired bilty keeps the earlier version as a backup, automatically.",
+    description: "Every change to a printed or expired bilty keeps the earlier version as a backup, automatically.",
+  },
+  {
+    title: "Role-based access",
+    description: "Separate logins for super admin, admin and drivers, so everyone sees only what their work needs.",
   },
   {
     title: "GST handled for you",
-    description:
-      "Freight-based pricing and GST charge-sharing are worked out automatically as you fill the form.",
+    description: "Freight pricing and GST charge-sharing are worked out as you fill the form, not after.",
   },
 ];
 
-const AUDIENCE: Array<{ title: string; description: string }> = [
-  {
-    title: "Transporters",
-    description: "Run your whole fleet's paperwork from one place - generate, track and print every bilty you issue.",
-  },
-  {
-    title: "Drivers",
-    description: "Get your bilty filled out and printed fast, right before you're on the road.",
-  },
-  {
-    title: "Businesses",
-    description: "Shippers and consignors who need a reliable, professional consignment note for every dispatch.",
-  },
+const STEPS: Array<{ n: string; title: string; description: string }> = [
+  { n: "1", title: "Sign up", description: "Create your account as a driver, admin, or business." },
+  { n: "2", title: "Fill or scan", description: "Type the details in, or scan the bill and let it fill itself." },
+  { n: "3", title: "Print & go", description: "Print the Original and Duplicate, ready for the road." },
 ];
+
+function tornEdgePath(width = 1440, height = 34, teeth = 40): string {
+  const step = width / teeth;
+  let d = `M0,${height} `;
+  for (let i = 0; i <= teeth; i += 1) {
+    const x = Math.round(i * step);
+    const y = i % 2 === 0 ? height - 20 : height - 7;
+    d += `L${x},${y} `;
+  }
+  d += `L${width},${height} Z`;
+  return d;
+}
+
+const TORN_PATH = tornEdgePath();
+
+const TearStrip: React.FC<{ toward: "paper" | "highway" }> = ({ toward }) => (
+  <svg
+    className={`landing-tear landing-tear--to-${toward}`}
+    viewBox="0 0 1440 34"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <path d={TORN_PATH} />
+  </svg>
+);
 
 const LandingPage: React.FC = () => {
   return (
-    <div className="page-shell">
-      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-          <BrandMark compact dark />
+    <div className="min-h-screen bg-paper-50">
+      {/* Hero */}
+      <div className="landing-highway relative">
+        <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5">
+          <BrandMark compact />
           <div className="flex items-center gap-3">
             <Link
               to="/login"
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              className="rounded-2xl border border-white/25 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/45 hover:bg-white/5"
             >
               Log In
             </Link>
             <Link
               to="/signup"
-              className="rounded-2xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-brand-200 transition hover:bg-brand-700"
+              className="rounded-2xl bg-accent-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:bg-accent-600"
             >
               Sign Up
             </Link>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-7xl px-4 pb-16 pt-16 sm:pt-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="inline-flex rounded-pill bg-accent-50 px-3 py-1 text-xs font-semibold text-accent-700">
-              For Transporters, Drivers &amp; Businesses
-            </p>
-            <h1 className="mt-5 font-display text-display-lg text-slate-900 sm:text-5xl">
-              Digital bilty, done right.
-            </h1>
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600">
-              AHM Bilty System replaces pen-and-paper consignment notes with a fast, accurate digital
-              workflow - generate, scan, print, and keep every bilty backed up, without changing how
-              your business already works.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/signup"
-                className="rounded-2xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-200 transition hover:bg-brand-700"
-              >
-                Get Started
-              </Link>
-              <Link
-                to="/login"
-                className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-              >
-                I already have an account
-              </Link>
-            </div>
+        <section className="relative z-10 mx-auto max-w-5xl px-4 pb-20 pt-10 text-center sm:pt-16">
+          <h1 className="font-display text-[clamp(2.25rem,6vw,3.75rem)] font-bold leading-[1.05] text-white">
+            Digital bilty,
+            <br />
+            done right.
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-brand-100/90">
+            AHM Bilty System replaces the pen-and-carbon-paper consignment note with a fast, accurate
+            digital one - built for transporters, drivers and businesses who still need it to look and
+            work like the bilty book they already trust.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/signup"
+              className="rounded-2xl bg-accent-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition hover:bg-accent-600"
+            >
+              Create your account
+            </Link>
+            <Link
+              to="/login"
+              className="rounded-2xl border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/45 hover:bg-white/5"
+            >
+              I already have an account
+            </Link>
           </div>
         </section>
 
+        <div className="landing-highway__lane" aria-hidden="true" />
+      </div>
+      <TearStrip toward="paper" />
+
+      <main className="landing-ledger">
         {/* Who it's for */}
-        <section className="mx-auto max-w-7xl px-4 pb-16">
-          <div className="grid gap-4 sm:grid-cols-3">
-            {AUDIENCE.map((item) => (
-              <div key={item.title} className="card p-6">
-                <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>
+        <section className="mx-auto max-w-7xl px-4 py-16">
+          <h2 className="font-display text-display-md text-center text-slate-900">Built for the whole run</h2>
+          <div className="mx-auto mt-12 grid max-w-4xl gap-10 sm:grid-cols-3">
+            {AUDIENCE.map((item, i) => (
+              <div
+                key={item.title}
+                className="flex flex-col items-center text-center"
+                style={{ transform: `rotate(${i === 0 ? -3 : i === 1 ? 2 : -2}deg)` }}
+              >
+                <div className={`stamp flex h-36 w-36 flex-col items-center justify-center p-4 ${item.ink}`}>
+                  <p className="font-display text-base font-bold leading-tight">{item.title}</p>
+                  <p className="mt-1 text-[11px] tracking-wide opacity-70">No. {item.no}</p>
+                </div>
+                <p className="mt-5 max-w-[14rem] text-sm leading-6 text-slate-600">{item.description}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* Features */}
-        <section className="mx-auto max-w-7xl px-4 pb-16">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-display-md text-slate-900">Everything your bilty needs</h2>
+        <section className="mx-auto max-w-5xl px-4 py-16">
+          <div className="mx-auto max-w-xl text-center">
+            <h2 className="font-display text-display-md text-slate-900">Everything the bilty needs</h2>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Built around the same bilty format you already use on paper - just faster, and harder to lose.
+              The same form your drivers already know, just faster to fill and harder to lose.
             </p>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-x-10 sm:grid-cols-2">
             {FEATURES.map((feature) => (
-              <div key={feature.title} className="card p-6">
-                <h3 className="text-base font-bold text-slate-900">{feature.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{feature.description}</p>
+              <div key={feature.title} className="flex gap-4 border-b border-dashed border-paper-200 py-5">
+                <div className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded border-2 border-brand-600 text-brand-600">
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current">
+                    <path d="M13.5 3.5 6 11l-3.5-3.5 1.06-1.06L6 8.88l6.44-6.44z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">{feature.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">{feature.description}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
         {/* How it works */}
-        <section className="mx-auto max-w-7xl px-4 pb-16">
-          <div className="card p-8">
+        <section className="mx-auto max-w-5xl px-4 pb-20">
+          <div className="rounded-card border border-paper-200 bg-white/70 p-8 shadow-panel">
             <h2 className="font-display text-display-md text-slate-900">How it works</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-3">
-              {[
-                { step: "1", title: "Sign up", description: "Create your account - driver, admin, or business." },
-                { step: "2", title: "Fill or scan", description: "Type the details in, or scan the bill to auto-fill the form." },
-                { step: "3", title: "Print & go", description: "Print the Original and Duplicate, ready for the road." },
-              ].map((item) => (
-                <div key={item.step} className="flex gap-4">
-                  <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
-                    {item.step}
+            <div className="mt-8 grid gap-8 sm:grid-cols-3">
+              {STEPS.map((item) => (
+                <div key={item.n} className="flex gap-4">
+                  <div className="flex h-11 w-11 flex-none items-center justify-center border-2 border-slate-900 font-display text-lg font-bold text-slate-900">
+                    {item.n}
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-900">{item.title}</h3>
@@ -158,31 +201,30 @@ const LandingPage: React.FC = () => {
             </div>
           </div>
         </section>
-
-        {/* CTA band */}
-        <section className="mx-auto max-w-7xl px-4 pb-20">
-          <div className="rounded-card bg-brand-900 px-8 py-12 text-center text-white shadow-panel-lg">
-            <h2 className="font-display text-display-md">Ready to go digital?</h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-brand-100">
-              Sign up and generate your first bilty today.
-            </p>
-            <div className="mt-6">
-              <Link
-                to="/signup"
-                className="inline-flex rounded-2xl bg-white px-6 py-3 text-sm font-semibold text-brand-900 shadow-lg transition hover:bg-brand-50"
-              >
-                Create your account
-              </Link>
-            </div>
-          </div>
-        </section>
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-slate-500">
-          &copy; {new Date().getFullYear()} AHM Transport Service. All rights reserved.
-        </div>
-      </footer>
+      <TearStrip toward="highway" />
+      <div className="landing-highway relative">
+        <section className="relative z-10 mx-auto max-w-3xl px-4 py-16 text-center">
+          <h2 className="font-display text-display-md text-white">Ready to go digital?</h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-brand-100/90">
+            Sign up and generate your first bilty today.
+          </p>
+          <div className="mt-7">
+            <Link
+              to="/signup"
+              className="inline-flex rounded-2xl bg-accent-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition hover:bg-accent-600"
+            >
+              Create your account
+            </Link>
+          </div>
+        </section>
+        <footer className="relative z-10 border-t border-white/10">
+          <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-brand-100/60">
+            &copy; {new Date().getFullYear()} AHM Transport Service. All rights reserved.
+          </div>
+        </footer>
+      </div>
     </div>
   );
 };
