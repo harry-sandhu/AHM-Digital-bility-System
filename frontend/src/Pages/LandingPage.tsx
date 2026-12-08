@@ -94,10 +94,14 @@ const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
 
 const HighwayLane: React.FC<{ overlay?: boolean }> = ({ overlay = false }) => (
   <div className={`landing-highway__lane ${overlay ? "landing-highway__lane--overlay" : ""}`} aria-hidden="true">
-    <div className="landing-highway__traffic">
+    <div className="landing-highway__traffic landing-highway__traffic--top">
       <TruckSilhouette className="landing-highway__truck landing-highway__truck--1" />
       <TruckSilhouette className="landing-highway__truck landing-highway__truck--2" />
-      <TruckSilhouette className="landing-highway__truck landing-highway__truck--3" />
+    </div>
+    <div className="landing-highway__median" />
+    <div className="landing-highway__traffic landing-highway__traffic--bottom">
+      <TruckSilhouette className="landing-highway__truck landing-highway__truck--1" />
+      <TruckSilhouette className="landing-highway__truck landing-highway__truck--2" />
     </div>
   </div>
 );
@@ -131,7 +135,7 @@ const LandingPage: React.FC = () => {
             <br />
             done right.
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-brand-100/90">
+          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-paper-100/90">
             Apnibilty replaces the pen-and-carbon-paper consignment note with a fast, accurate
             digital one - built for transporters, drivers and businesses who still need it to look and
             work like the bilty book they already trust.
@@ -227,7 +231,7 @@ const LandingPage: React.FC = () => {
       <div className="landing-highway relative">
         <section className="relative z-10 mx-auto max-w-3xl px-4 py-16 text-center">
           <h2 className="font-display text-display-md text-white">Ready to go digital?</h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-brand-100/90">
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-paper-100/90">
             Sign up and generate your first bilty today.
           </p>
           <div className="mt-7">
@@ -241,7 +245,7 @@ const LandingPage: React.FC = () => {
         </section>
         <HighwayLane />
         <footer className="relative z-10 border-t border-white/10">
-          <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-brand-100/60">
+          <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-paper-100/60">
             &copy; {new Date().getFullYear()} Apnibilty, by AHM Transport Service. All rights reserved.
           </div>
         </footer>
