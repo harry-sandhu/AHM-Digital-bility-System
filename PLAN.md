@@ -24,7 +24,7 @@ A functioning full-stack freight consignment-note ("bilty") management system: E
 
 ## Code Quality
 - Backend controllers show careful handling of edge cases (date/timezone logic, amount parsing/formatting), which is good practice.
-- `backend/src/scripts/` contains standalone maintenance scripts — worth confirming these are documented or safely gated so they aren't run against production data by accident.
+- ~~`backend/src/scripts/` contains standalone maintenance scripts~~ — moot: the Node backend (and its scripts) was removed; the deployed backend is `backend-rust/`.
 
 ## Testing
 - No unit, integration, or e2e tests currently exist. The pricing-tier logic (`getBiltyAccessAmount`), numbering-range allocation/exhaustion, and access-expiry date logic are the highest-value, most business-critical units to cover first since they directly affect billing and numbering correctness.
@@ -66,7 +66,7 @@ A functioning full-stack freight consignment-note ("bilty") management system: E
 ### P1 — Important
 - Add a backend `.env.example`.
 - Add unit tests for the pricing-tier, numbering-range allocation, and access-expiry logic.
-- Audit `backend/src/scripts/` to ensure maintenance scripts can't be run accidentally against production data.
+- ~~Audit `backend/src/scripts/`~~ — moot, that folder no longer exists.
 
 ### P2 — Nice to Have
 - Add basic CI (lint/build) on push/PR.

@@ -15,12 +15,11 @@ Based on the models, controllers, and routes in this repository:
 
 ## Tech Stack
 
-**Backend** (`backend/`)
-- Node.js + Express 5 (TypeScript)
-- MongoDB with Mongoose
+**Backend** (`backend-rust/`)
+- Rust (Axum) — this is the backend that actually runs in production; built and deployed via `.github/workflows/images.yml` to the VPS. An earlier Node/Express version existed but has been fully removed.
+- MongoDB (native driver)
 - JWT authentication, bcrypt password hashing
-- `express-validator` for request validation
-- A seeder script (`seedSuperAdmin`) that provisions an initial superadmin user on startup
+- A seeder (`seed_superadmin`) that provisions an initial superadmin user on startup
 
 **Frontend** (`frontend/`)
 - React 18 + Vite (TypeScript)
@@ -28,20 +27,22 @@ Based on the models, controllers, and routes in this repository:
 - Tailwind CSS
 - Axios for API calls
 
+**OCR service** (`ocr-service/`)
+- Python service that reads photographed/scanned bill images to auto-fill a bilty; also deployed to the VPS as its own Docker image.
+
 ## Project Structure
 
 ```
 AHM Bilty System/
-├── backend/
+├── backend-rust/
 │   └── src/
-│       ├── server.ts          # Entry point, DB connection, superadmin seeding, server start
-│       ├── controllers/       # authController, biltyController, numberRangeController, userController
-│       ├── middleware/        # auth (JWT verification), authorize (role check), errorMiddleware
-│       ├── models/            # User, Bilty, BiltyCounter, NumberRange
-│       ├── routes/            # /api/auth, /api/bilty, /api/users, /api/number-ranges
-│       ├── seeder/            # seedSuperAdmin
-│       ├── scripts/           # standalone maintenance scripts
-│       └── utils/             # biltyPricing, numberRange, phoneUtils, tokenUtils
+│       ├── main.rs             # Entry point, DB connection, superadmin seeding, server start
+│       ├── handlers/           # auth, bilty, users, number_ranges, contacts, groups
+│       ├── middleware/         # auth (JWT verification), cors, rate_limit
+│       ├── models/             # User, Bilty, NumberRange, ...
+│       ├── routes/             # /api/auth, /api/bilty, /api/users, /api/number-ranges, ...
+│       └── utils/              # pricing, datetime, number_allocation, phone, ocr, bill_extraction
+├── ocr-service/                 # Python bill-scanning OCR pipeline (see ocr-service/README.md)
 └── frontend/
     └── src/
         ├── Pages/              # HomePage, LoginPage, SignupPage, BiltyPage, BiltyEditPage,
@@ -57,15 +58,12 @@ AHM Bilty System/
 ### Backend
 
 ```bash
-cd backend
-npm install
-# create a .env with MONGO_URI, PORT, JWT secret, etc.
-npm run dev      # nodemon + ts-node
-# or
-npm run build && npm start
+cd backend-rust
+cp .env.example .env   # set MONGO_URI, JWT_SECRET, etc.
+cargo run
 ```
 
-On startup, the backend connects to MongoDB and runs `seedSuperAdmin()` to ensure an initial superadmin account exists before the server starts listening.
+On startup, the backend connects to MongoDB and runs `seed_superadmin()` to ensure an initial superadmin account exists before the server starts listening (only needed on first boot — set `SUPERADMIN_PHONE`/`SUPERADMIN_PASSWORD` for that run).
 
 ### Frontend
 
@@ -80,8 +78,8 @@ See `frontend/.env.example` for the environment variables the frontend expects (
 ## Auth Notes
 
 - Tokens are issued on login/register and must be sent as `Authorization: Bearer <token>`.
-- `authMiddleware` verifies the token and attaches the authenticated user to the request.
-- `authorize("superadmin", ...)` restricts specific routes (user management, number ranges, deleting/listing all bilties) to the given role(s).
+- The auth middleware verifies the token and attaches the authenticated user to the request.
+- Role checks (`require_role` / `can_manage_all_bilties`) restrict specific routes (user management, number ranges, deleting/listing all bilties) to the given role(s).
 
 ## Notes
 
