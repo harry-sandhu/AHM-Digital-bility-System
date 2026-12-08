@@ -14,7 +14,7 @@ const HomePage: React.FC = () => {
     ? new Date(user.biltyAccessExpiresAt)
     : null;
   const hasActivePayment = Boolean(
-    paymentDeadline && paymentDeadline.getTime() >= Date.now()
+    user?.paymentExempt || (paymentDeadline && paymentDeadline.getTime() >= Date.now())
   );
   const paymentAmount = user?.biltyAccessAmount || 200;
 

@@ -14,4 +14,5 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/", get(handlers::get_all_users))
         .route("/admins", post(handlers::create_admin))
         .route("/{id}/disable", patch(handlers::disable_user))
+        .route("/{id}/payment-exempt", patch(handlers::set_payment_exempt))
 }

@@ -127,6 +127,51 @@ pub async fn create_admin(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct SetPaymentExemptRequest {
+    #[serde(rename = "paymentExempt")]
+    pub payment_exempt: bool,
+    #[serde(rename = "paymentExemptVisible")]
+    pub payment_exempt_visible: bool,
+}
+
+/// PATCH /api/users/:id/payment-exempt — superadmin only. Lets an admin skip
+/// paying before generating a bilty, and separately controls whether that
+/// admin's own UI is told about it.
+pub async fn set_payment_exempt(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+    Path(id): Path<String>,
+    Json(body): Json<SetPaymentExemptRequest>,
+) -> Result<impl IntoResponse, AppError> {
+    require_role(&current_user, &[Role::Superadmin])?;
+
+    let object_id =
+        ObjectId::parse_str(&id).map_err(|_| bad_request("Invalid user id"))?;
+
+    let users = state.db.collection::<UserRecord>("users");
+    let target = users
+        .find_one(doc! { "_id": object_id })
+        .await?
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
+
+    if target.role != Role::Admin {
+        return Err(bad_request("Only admin accounts can be payment-exempted"));
+    }
+
+    users
+        .update_one(
+            doc! { "_id": object_id },
+            doc! { "$set": {
+                "paymentExempt": body.payment_exempt,
+                "paymentExemptVisible": body.payment_exempt_visible,
+            } },
+        )
+        .await?;
+
+    Ok(Json(json!({ "message": "Updated successfully" })))
+}
+
 /// Mirrors backend/src/controllers/userController.ts's `disableUser`,
 /// including its unusual "any error, even a malformed id, is a 500" behavior
 /// (Node's `User.findById` throws on an invalid ObjectId and that throw is

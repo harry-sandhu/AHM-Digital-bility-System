@@ -13,7 +13,7 @@ const BiltyPage: React.FC = () => {
     ? new Date(user.biltyAccessExpiresAt)
     : null;
   const hasActivePayment = Boolean(
-    paymentDeadline && paymentDeadline.getTime() >= Date.now()
+    user?.paymentExempt || (paymentDeadline && paymentDeadline.getTime() >= Date.now())
   );
 
   if (!hasAcceptedTerms) {
@@ -47,6 +47,11 @@ const BiltyPage: React.FC = () => {
             </button>
           </div>
         </div>
+        {user?.paymentExempt && user?.paymentExemptVisible ? (
+          <div className="no-print mb-6 rounded-2xl border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700 shadow-sm">
+            The super admin has waived the bilty payment requirement for your account.
+          </div>
+        ) : null}
         <BiltyForm />
       </div>
     </div>

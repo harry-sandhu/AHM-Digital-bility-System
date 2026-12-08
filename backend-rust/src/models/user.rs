@@ -49,6 +49,15 @@ pub struct User {
     /// consignor/consignee contact list.
     #[serde(rename = "groupId", default)]
     pub group_id: Option<mongodb::bson::oid::ObjectId>,
+    /// Superadmin-only toggle for an admin: when set, this admin skips the
+    /// "pay before generating a bilty" gate entirely.
+    #[serde(rename = "paymentExempt", default)]
+    pub payment_exempt: bool,
+    /// Whether this admin is told (via their own UI) that payment has been
+    /// waived for them — superadmin's call independently of the exemption
+    /// itself, so an admin can be exempted silently.
+    #[serde(rename = "paymentExemptVisible", default = "default_true")]
+    pub payment_exempt_visible: bool,
     /// Mongoose's `{timestamps: true}` stamps this on every created
     /// document, including via register — must be set at construction
     /// time, not left to a DB default, since `getAllUsers` sorts by it.
@@ -87,6 +96,10 @@ pub struct UserRecord {
     pub credit_balance: Option<f64>,
     #[serde(rename = "groupId", default)]
     pub group_id: Option<mongodb::bson::oid::ObjectId>,
+    #[serde(rename = "paymentExempt", default)]
+    pub payment_exempt: bool,
+    #[serde(rename = "paymentExemptVisible", default = "default_true")]
+    pub payment_exempt_visible: bool,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
 }
@@ -112,6 +125,13 @@ pub struct PublicUser {
     pub bilty_access_freight_amount: Option<f64>,
     #[serde(rename = "creditBalance")]
     pub credit_balance: f64,
+    /// Always sent (and always honored client-side to skip the payment
+    /// flow) regardless of visibility — only whether the client explains
+    /// *why* is superadmin's call, via `payment_exempt_visible`.
+    #[serde(rename = "paymentExempt")]
+    pub payment_exempt: bool,
+    #[serde(rename = "paymentExemptVisible")]
+    pub payment_exempt_visible: bool,
 }
 
 fn to_iso_string(value: Option<BsonDateTime>) -> Option<String> {
@@ -129,6 +149,8 @@ pub trait SanitizableUser {
     fn bilty_access_amount(&self) -> Option<f64>;
     fn bilty_access_freight_amount(&self) -> Option<f64>;
     fn credit_balance(&self) -> Option<f64>;
+    fn payment_exempt(&self) -> bool;
+    fn payment_exempt_visible(&self) -> bool;
 }
 
 macro_rules! impl_sanitizable_user {
@@ -164,6 +186,12 @@ macro_rules! impl_sanitizable_user {
             fn credit_balance(&self) -> Option<f64> {
                 self.credit_balance
             }
+            fn payment_exempt(&self) -> bool {
+                self.payment_exempt
+            }
+            fn payment_exempt_visible(&self) -> bool {
+                self.payment_exempt_visible
+            }
         }
     };
 }
@@ -183,6 +211,8 @@ pub fn sanitize_user(user: &impl SanitizableUser) -> PublicUser {
         bilty_access_amount: user.bilty_access_amount().unwrap_or(0.0),
         bilty_access_freight_amount: user.bilty_access_freight_amount(),
         credit_balance: user.credit_balance().unwrap_or(0.0),
+        payment_exempt: user.payment_exempt(),
+        payment_exempt_visible: user.payment_exempt_visible(),
     }
 }
 
@@ -220,6 +250,12 @@ pub struct ListedUser {
     pub group_id: Option<String>,
     #[serde(rename = "createdAt", skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    /// Superadmin's own view is never visibility-masked — they're the one
+    /// setting both flags, via the Users page.
+    #[serde(rename = "paymentExempt")]
+    pub payment_exempt: bool,
+    #[serde(rename = "paymentExemptVisible")]
+    pub payment_exempt_visible: bool,
 }
 
 pub fn to_listed_user(user: &UserRecord) -> ListedUser {
@@ -235,5 +271,7 @@ pub fn to_listed_user(user: &UserRecord) -> ListedUser {
         bilty_access_freight_amount: user.bilty_access_freight_amount,
         group_id: user.group_id.map(|id| id.to_hex()),
         created_at: to_iso_string(user.created_at),
+        payment_exempt: user.payment_exempt,
+        payment_exempt_visible: user.payment_exempt_visible,
     }
 }

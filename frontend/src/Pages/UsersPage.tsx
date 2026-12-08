@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/Navbar";
-import { disableUserAccount, getAllUsers } from "../api/usersApi";
+import { disableUserAccount, getAllUsers, setPaymentExempt } from "../api/usersApi";
 import { assignUserToGroup, createGroup, getAllGroups } from "../api/groupsApi";
 import type { Group } from "../api/groupsApi";
 import { useAuth } from "../context/AuthContext";
@@ -92,6 +92,46 @@ const UsersPage: React.FC = () => {
       showError(getApiErrorMessage(err, "Failed to disable user"));
     }
   };
+
+  const handlePaymentExemptChange = async (
+    target: UserRecord,
+    changes: Partial<Pick<UserRecord, "paymentExempt" | "paymentExemptVisible">>
+  ) => {
+    const id = target._id || target.id || "";
+    const paymentExempt = changes.paymentExempt ?? target.paymentExempt ?? false;
+    const paymentExemptVisible = changes.paymentExemptVisible ?? target.paymentExemptVisible ?? true;
+
+    try {
+      await setPaymentExempt(id, paymentExempt, paymentExemptVisible);
+      showSuccess("Updated payment settings.");
+      await loadUsers();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to update payment settings"));
+    }
+  };
+
+  const renderPaymentExemptControls = (item: UserRecord) => (
+    <div className="flex flex-col gap-1 text-xs text-slate-600">
+      <label className="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={Boolean(item.paymentExempt)}
+          onChange={(e) => void handlePaymentExemptChange(item, { paymentExempt: e.target.checked })}
+          className="h-3.5 w-3.5 rounded border-slate-300"
+        />
+        Payment exempt
+      </label>
+      <label className="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={Boolean(item.paymentExemptVisible ?? true)}
+          onChange={(e) => void handlePaymentExemptChange(item, { paymentExemptVisible: e.target.checked })}
+          className="h-3.5 w-3.5 rounded border-slate-300"
+        />
+        Show to admin
+      </label>
+    </div>
+  );
 
   const stats = useMemo(() => {
     const active = users.filter((item) => item.isActive).length;
@@ -194,6 +234,7 @@ const UsersPage: React.FC = () => {
                       <th className="px-5 py-4 font-semibold">Role</th>
                       <th className="px-5 py-4 font-semibold">Status</th>
                       {isSuperadmin ? <th className="px-5 py-4 font-semibold">Group</th> : null}
+                      {isSuperadmin ? <th className="px-5 py-4 font-semibold">Payment</th> : null}
                       <th className="px-5 py-4 font-semibold">Action</th>
                     </tr>
                   </thead>
@@ -239,6 +280,11 @@ const UsersPage: React.FC = () => {
                                   </option>
                                 ))}
                               </select>
+                            </td>
+                          ) : null}
+                          {isSuperadmin ? (
+                            <td className="px-5 py-4">
+                              {item.role === "admin" ? renderPaymentExemptControls(item) : <span className="text-slate-400">—</span>}
                             </td>
                           ) : null}
                           <td className="px-5 py-4">
@@ -304,6 +350,9 @@ const UsersPage: React.FC = () => {
                             ))}
                           </select>
                         </div>
+                      ) : null}
+                      {isSuperadmin && item.role === "admin" ? (
+                        <div className="mt-3">{renderPaymentExemptControls(item)}</div>
                       ) : null}
                       {canDisable ? (
                         <button

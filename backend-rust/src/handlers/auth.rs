@@ -87,6 +87,8 @@ pub async fn register(
         bilty_access_freight_amount: None,
         credit_balance: None,
         group_id: None,
+        payment_exempt: false,
+        payment_exempt_visible: true,
         created_at: Some(mongodb::bson::DateTime::now()),
     };
 

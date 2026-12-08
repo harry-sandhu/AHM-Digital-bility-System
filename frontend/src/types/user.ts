@@ -9,4 +9,6 @@ export interface UserRecord {
   isActive: boolean;
   groupId?: string;
   createdAt?: string;
+  paymentExempt?: boolean;
+  paymentExemptVisible?: boolean;
 }
