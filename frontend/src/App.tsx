@@ -9,6 +9,7 @@ import {
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider, registerExternalToastHandler, useToast } from "./context/ToastContext";
 import type { Role } from "./types/auth";
+import LandingPage from "./Pages/LandingPage";
 import LoginPage from "./Pages/LoginPage";
 import SignupPage from "./Pages/SignupPage";
 import HomePage from "./Pages/HomePage";
@@ -62,11 +63,13 @@ const AppRoutes = () => {
 
       <Route
         path="/"
-        element={
+        element={token ? (
           <ProtectedRoute>
             <HomePage />
           </ProtectedRoute>
-        }
+        ) : (
+          <LandingPage />
+        )}
       />
       <Route
         path="/bilty/terms"
@@ -133,10 +136,7 @@ const AppRoutes = () => {
         }
       />
 
-      <Route
-        path="*"
-        element={<Navigate to={token ? "/" : "/login"} replace />}
-      />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
