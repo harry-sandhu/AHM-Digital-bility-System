@@ -8,8 +8,8 @@ type BiltyDownloadButtonsProps = {
   /** When set (the bilty has a Duplicate), shows separate Print Original / Print Duplicate / Print Both buttons. */
   copies?: PrintCopies;
   onCopiesChange?: (copies: PrintCopies) => void;
-  /** Runs before the print dialog; return false to cancel the print. */
-  onBeforePrint?: () => Promise<boolean> | boolean;
+  /** Runs before the print dialog, with which copy was chosen; return false to cancel the print. */
+  onBeforePrint?: (choice?: PrintCopies) => Promise<boolean> | boolean;
   /** Runs once the print dialog closes (printed or cancelled). */
   onAfterPrint?: () => void;
 };
@@ -35,7 +35,7 @@ const BiltyDownloadButtons: React.FC<BiltyDownloadButtonsProps> = ({
       return;
     }
 
-    if (onBeforePrint && !(await onBeforePrint())) {
+    if (onBeforePrint && !(await onBeforePrint(choice))) {
       return;
     }
 

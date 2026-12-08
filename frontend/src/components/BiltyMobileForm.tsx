@@ -136,10 +136,7 @@ const BiltyMobileForm: React.FC<BiltyMobileFormProps> = ({
   return (
     <div className="grid gap-4">
       <Section title="Reserved Bilty">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Bilty Number" name="biltyNumber" value={formData.biltyNumber} readOnly />
-          <Field label="Consignment No." name="consignmentNo" value={formData.consignmentNo} readOnly />
-        </div>
+        <Field label="Consignment No." name="consignmentNo" value={formData.consignmentNo} readOnly />
         <Field label="Bilty Date" name="biltyDate" type="date" value={formData.biltyDate} onChange={onChange} />
       </Section>
 

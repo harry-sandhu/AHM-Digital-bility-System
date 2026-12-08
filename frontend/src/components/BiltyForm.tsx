@@ -105,6 +105,8 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
   const [baselinePending, setBaselinePending] = useState(false);
   const [showRevisions, setShowRevisions] = useState(false);
   const [printCopies, setPrintCopies] = useState<PrintCopies>("both");
+  // Terms & conditions no longer print by default — only when explicitly checked.
+  const [includeTerms, setIncludeTerms] = useState(false);
   const [extraPrompt, setExtraPrompt] = useState<ExtraPaymentPrompt | null>(null);
   const [gstPrompt, setGstPrompt] = useState<GstPrompt | null>(null);
   // GST charge already paid for this bilty, and the total the user has agreed to pay in this session.
@@ -120,6 +122,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
   const [packingOptions, setPackingOptions] = useState<SavedContact[]>([]);
   const [deliveryOptions, setDeliveryOptions] = useState<SavedContact[]>([]);
   const billFileInputRef = useRef<HTMLInputElement>(null);
+  const originalTitleRef = useRef(document.title);
   const [now, setNow] = useState(() => Date.now());
   const [deadlineAt, setDeadlineAt] = useState<string | null>(
     user?.biltyAccessExpiresAt || null
@@ -692,8 +695,24 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
   const printOriginal = !showDuplicate || printCopies !== "duplicate";
   const printDuplicate = showDuplicate && printCopies !== "original";
 
-  const handleBeforePrint = async () => {
+  // Chrome's "Save as PDF" suggests `document.title` as the file name — every
+  // bilty otherwise shares the app's static title, so downloads collide.
+  // Name it after the consignment number and which copy (Original hides
+  // nothing, Duplicate hides the freight field), with an incrementing
+  // "copy N" so re-downloading the same bilty doesn't collide either.
+  const applyPrintFileName = (choice?: PrintCopies) => {
+    const consignmentNo = formData.consignmentNo || "unknown";
+    const copyLabel =
+      choice === "duplicate" ? "Duplicate" : choice === "both" ? "Original-and-Duplicate" : "Original";
+    const countKey = `bilty-print-count-${biltyId}`;
+    const count = Number(window.localStorage.getItem(countKey) || "0") + 1;
+    window.localStorage.setItem(countKey, String(count));
+    document.title = `Bilty-${consignmentNo}-${copyLabel}-copy${count}`;
+  };
+
+  const handleBeforePrint = async (choice?: PrintCopies) => {
     if (printedAt) {
+      applyPrintFileName(choice);
       return true;
     }
 
@@ -708,6 +727,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
     try {
       const response = await markBiltyPrinted(biltyId);
       setPrintedAt(response.data.printedAt);
+      applyPrintFileName(choice);
       return true;
     } catch (err: any) {
       showError(err?.response?.data?.error || "Couldn't record the print. Please try again.");
@@ -726,7 +746,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
             <p className="mt-1 text-sm text-slate-600">
               {isPreparing
                 ? "Preparing bilty workspace..."
-                : `${isEditMode ? "Bilty no" : "Reserved bilty no"}: ${formData.biltyNumber || "—"}`}
+                : `${isEditMode ? "Consignment no" : "Reserved consignment no"}: ${formData.consignmentNo || "—"}`}
             </p>
             {deadlineAt && !isLocked ? (
               <p className="mt-1 text-sm font-medium text-accent-700">
@@ -776,11 +796,23 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
                 Version history
               </button>
             ) : null}
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={includeTerms}
+                onChange={(event) => setIncludeTerms(event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Print Terms &amp; Conditions
+            </label>
             <BiltyDownloadButtons
               disabled={!hasSavedBilty}
               showPrintButton
               onBeforePrint={handleBeforePrint}
-              onAfterPrint={() => navigate("/")}
+              onAfterPrint={() => {
+                document.title = originalTitleRef.current;
+                navigate("/");
+              }}
               copies={showDuplicate ? printCopies : undefined}
               onCopiesChange={setPrintCopies}
             />
@@ -874,10 +906,12 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
               <BiltyDocument formData={formData} basisCopy />
             </div>
           ) : null}
-          {/* Terms & conditions: printed once, as the last page of the print job */}
-          <div className="print-page print-only-copy">
-            <TermsPrintPage />
-          </div>
+          {/* Terms & conditions: opt-in via the checkbox above, not printed by default */}
+          {includeTerms ? (
+            <div className="print-page print-only-copy">
+              <TermsPrintPage />
+            </div>
+          ) : null}
         </div>
       </div>
 

@@ -58,13 +58,6 @@ const BiltyCard: React.FC<BiltyCardProps> = ({ bilty, role, onDelete }) => {
           <p className="text-base font-bold text-slate-900">{bilty.consignmentNo ?? "—"}</p>
         </div>
 
-        <div className="min-w-[6rem]">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Bilty No.
-          </p>
-          <p className="text-sm text-slate-700">{bilty.biltyNumber}</p>
-        </div>
-
         <div className="min-w-[7rem]">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             Date
@@ -200,7 +193,7 @@ const BiltyList: React.FC = () => {
   const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "expired">("all");
-  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "biltyAsc" | "biltyDesc" | "deadline">("newest");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "consignmentAsc" | "consignmentDesc" | "deadline">("newest");
 
   const getStatus = (bilty: BiltyRecord) =>
     bilty.expiresAt && new Date(bilty.expiresAt).getTime() < Date.now()
@@ -212,7 +205,7 @@ const BiltyList: React.FC = () => {
     const filtered = bilties.filter((bilty) => {
       const status = getStatus(bilty);
       const haystack = [
-        bilty.biltyNumber,
+        bilty.consignmentNo,
         bilty.createdBy?.name,
         bilty.createdBy?.phone,
         bilty.formData?.from,
@@ -230,11 +223,9 @@ const BiltyList: React.FC = () => {
     });
 
     return filtered.sort((left, right) => {
-      if (sortBy === "biltyAsc" || sortBy === "biltyDesc") {
-        const result = left.biltyNumber.localeCompare(right.biltyNumber, undefined, {
-          numeric: true,
-        });
-        return sortBy === "biltyAsc" ? result : -result;
+      if (sortBy === "consignmentAsc" || sortBy === "consignmentDesc") {
+        const result = (left.consignmentNo ?? 0) - (right.consignmentNo ?? 0);
+        return sortBy === "consignmentAsc" ? result : -result;
       }
 
       const leftDate = new Date(
@@ -248,14 +239,14 @@ const BiltyList: React.FC = () => {
   }, [bilties, search, sortBy, statusFilter]);
 
   const handleDelete = async (bilty: BiltyRecord) => {
-    if (!window.confirm(`Delete bilty ${bilty.biltyNumber}? This cannot be undone.`)) {
+    if (!window.confirm(`Delete bilty (consignment no. ${bilty.consignmentNo ?? "—"})? This cannot be undone.`)) {
       return;
     }
 
     try {
       await deleteBilty(bilty._id);
       setBilties((current) => current.filter((item) => item._id !== bilty._id));
-      showSuccess(`Bilty ${bilty.biltyNumber} deleted.`);
+      showSuccess(`Bilty (consignment no. ${bilty.consignmentNo ?? "—"}) deleted.`);
     } catch (err: any) {
       showError(err?.response?.data?.error || "Failed to delete bilty");
     }
@@ -319,8 +310,8 @@ const BiltyList: React.FC = () => {
           <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="input">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
-            <option value="biltyAsc">Bilty number A-Z</option>
-            <option value="biltyDesc">Bilty number Z-A</option>
+            <option value="consignmentAsc">Consignment no. low-high</option>
+            <option value="consignmentDesc">Consignment no. high-low</option>
             <option value="deadline">Deadline</option>
           </select>
         </div>
