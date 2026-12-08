@@ -82,17 +82,13 @@ const TearStrip: React.FC<{ toward: "paper" | "highway" }> = ({ toward }) => (
   </svg>
 );
 
+/* A bird's-eye (top-down) truck, matching the overhead view of the lane
+   it drives on - the way traffic reads on a map, not a side elevation. */
 const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
-  <svg viewBox="0 0 64 32" className={className} aria-hidden="true">
-    <g fill="currentColor">
-      <rect x="2" y="12" width="30" height="14" rx="2" />
-      <rect x="32" y="15" width="15" height="11" rx="2" />
-      <rect x="38" y="8" width="8" height="8" rx="1.5" />
-      <circle cx="11" cy="27" r="3.6" />
-      <circle cx="25" cy="27" r="3.6" />
-      <circle cx="40" cy="27" r="3.6" />
-    </g>
-    <rect x="46" y="18" width="2.6" height="2.6" rx="0.8" fill="#f5720f" />
+  <svg viewBox="0 0 40 16" className={className} aria-hidden="true">
+    <rect x="1" y="3" width="24" height="10" rx="2.5" fill="currentColor" />
+    <rect x="23" y="4" width="13" height="8" rx="2" fill="currentColor" opacity="0.85" />
+    <rect x="28" y="5.5" width="5" height="5" rx="1" fill="#1a222c" />
   </svg>
 );
 

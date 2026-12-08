@@ -5,8 +5,9 @@ type BrandLogoProps = {
   className?: string;
 };
 
-/** Truck-on-the-road mark - the same silhouette style used for the moving
- * traffic on the public landing page, scaled up into a badge. */
+/** A chevron mark - two converging routes meeting at a point, like a
+ * road sign arrow, crossed by a dashed lane line. Doubles as the "A"
+ * in Apnibilty. */
 const BrandLogo: React.FC<BrandLogoProps> = ({ size = 44, className = "" }) => (
   <svg
     viewBox="0 0 64 64"
@@ -16,21 +17,10 @@ const BrandLogo: React.FC<BrandLogoProps> = ({ size = 44, className = "" }) => (
     role="img"
     aria-label="Apnibilty"
   >
-    <rect width="64" height="64" rx="16" fill="#101f2e" />
-    <rect x="10" y="44" width="44" height="3" rx="1.5" fill="#f5720f" />
-    <g fill="#fdfbf5">
-      <rect x="10" y="26" width="29" height="15" rx="2" />
-      <rect x="39" y="30" width="15" height="11" rx="2" />
-      <rect x="45" y="22" width="8" height="9" rx="1.5" />
-    </g>
-    <rect x="47" y="24" width="4" height="5" rx="1" fill="#101f2e" />
-    <circle cx="19" cy="42" r="4.2" fill="#101f2e" />
-    <circle cx="19" cy="42" r="1.6" fill="#fdfbf5" />
-    <circle cx="34" cy="42" r="4.2" fill="#101f2e" />
-    <circle cx="34" cy="42" r="1.6" fill="#fdfbf5" />
-    <circle cx="48" cy="42" r="4.2" fill="#101f2e" />
-    <circle cx="48" cy="42" r="1.6" fill="#fdfbf5" />
-    <rect x="53" y="33" width="3" height="3" rx="1" fill="#f5720f" />
+    <rect width="64" height="64" rx="14" fill="#101f2e" />
+    <line x1="32" y1="13" x2="16" y2="51" stroke="#fdfbf5" strokeWidth="7" strokeLinecap="round" />
+    <line x1="32" y1="13" x2="48" y2="51" stroke="#fdfbf5" strokeWidth="7" strokeLinecap="round" />
+    <line x1="22.5" y1="36" x2="41.5" y2="36" stroke="#f5720f" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 7" />
   </svg>
 );
 
