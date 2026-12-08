@@ -87,3 +87,23 @@ export interface BiltyRevision {
 
 export const getBiltyRevisions = (id: string) =>
   axiosInstance.get<BiltyRevision[]>(`/bilty/${id}/revisions`);
+
+export interface DeletedNumber {
+  consignmentNo: number;
+  originalBiltyNumber: string;
+  deletedByName: string;
+  deletedAt: string;
+}
+
+export const getDeletedNumbers = () =>
+  axiosInstance.get<DeletedNumber[]>("/bilty/deleted-numbers");
+
+export const recreateDeletedBilty = (consignmentNo: number) =>
+  axiosInstance.post<{
+    message: string;
+    biltyId: string;
+    biltyNumber: string;
+    consignmentNo: number;
+    expiresAt: string;
+    paymentAmount: number;
+  }>(`/bilty/deleted-numbers/${consignmentNo}/recreate`);

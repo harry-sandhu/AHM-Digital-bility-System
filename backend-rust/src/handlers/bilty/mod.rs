@@ -45,6 +45,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 mod delete;
+mod deleted_numbers;
 mod generate;
 mod print;
 mod read;
@@ -52,6 +53,7 @@ mod scan;
 mod update;
 
 pub use delete::delete_bilty;
+pub use deleted_numbers::{list_deleted_numbers, recreate_deleted_bilty};
 pub use generate::{generate_bilty, purchase_bilty_access};
 pub use print::{get_revisions, mark_printed};
 pub use read::{get_all_bilty, get_bilty_by_id, get_my_bilty};

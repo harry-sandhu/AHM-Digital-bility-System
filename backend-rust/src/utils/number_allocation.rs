@@ -47,6 +47,10 @@ async fn find_available_ranges(
     Ok(ranges)
 }
 
+/// Numbers in-use by a live bilty, plus numbers freed by deleting a bilty
+/// but not yet reused by a superadmin — both are off-limits to normal
+/// auto-allocation, so a deleted number only ever comes back via the
+/// superadmin-only "Deleted Numbers" flow.
 async fn get_used_numbers(
     db: &Database,
     range_start: i64,
@@ -57,9 +61,18 @@ async fn get_used_numbers(
         .find(doc! { "consignmentNo": { "$gte": range_start, "$lte": range_end } })
         .projection(doc! { "consignmentNo": 1 })
         .await?;
-
     let records: Vec<ConsignmentNoOnly> = cursor.try_collect().await?;
-    Ok(records.into_iter().filter_map(|r| r.consignment_no).collect())
+    let mut used: HashSet<i64> = records.into_iter().filter_map(|r| r.consignment_no).collect();
+
+    let deleted_cursor = db
+        .collection::<ConsignmentNoOnly>("deletednumbers")
+        .find(doc! { "consignmentNo": { "$gte": range_start, "$lte": range_end } })
+        .projection(doc! { "consignmentNo": 1 })
+        .await?;
+    let deleted_records: Vec<ConsignmentNoOnly> = deleted_cursor.try_collect().await?;
+    used.extend(deleted_records.into_iter().filter_map(|r| r.consignment_no));
+
+    Ok(used)
 }
 
 /// Module 4b optimization: `range.nextNumber` is always a valid lower bound
@@ -79,8 +92,13 @@ async fn find_candidate(db: &Database, range: &NumberRange) -> mongodb::error::R
             .find_one(doc! { "consignmentNo": hinted })
             .await?
             .is_some();
+        let hinted_is_deleted = db
+            .collection::<ConsignmentNoOnly>("deletednumbers")
+            .find_one(doc! { "consignmentNo": hinted })
+            .await?
+            .is_some();
 
-        if !hinted_is_used {
+        if !hinted_is_used && !hinted_is_deleted {
             return Ok(hinted);
         }
     }

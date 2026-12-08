@@ -23,6 +23,19 @@ pub async fn generate_bilty(
         }
     };
 
+    create_bilty_with_number(state, current_user, consignment_no).await
+}
+
+/// Shared by `generate_bilty` (auto-allocated number) and
+/// `recreate_deleted_bilty` (a superadmin re-issuing a specific
+/// previously-deleted number) — identical bilty-creation logic, the only
+/// difference is where `consignment_no` comes from.
+pub(super) async fn create_bilty_with_number(
+    state: Arc<AppState>,
+    current_user: UserRecord,
+    consignment_no: i64,
+) -> Result<impl IntoResponse, AppError> {
+    let expires_at_chrono = current_user.bilty_access_expires_at.map(|dt| dt.to_chrono());
     let prefix = format!("AHM-{}", Utc::now().format("%Y"));
     let counter_doc = state
         .db
@@ -39,11 +52,16 @@ pub async fn generate_bilty(
 
     let bilty_number = format!("AHM-{}-{:04}", &prefix[4..], counter_doc.counter);
 
-    // `expiresAt = req.user.biltyAccessExpiresAt ? ... : getIndianMidnightDeadline()`
-    // — the fallback branch is unreachable in practice (a missing expiry
-    // already 402'd above), ported as a single shared helper rather than
-    // two implementations to keep in sync.
-    let expires_at = expires_at_chrono.unwrap_or_else(|| indian_midnight_deadline(Utc::now()));
+    // `expiresAt = req.user.biltyAccessExpiresAt ? ... : getIndianMidnightDeadline()`.
+    // `generate_bilty`'s own deadline gate already guarantees a future
+    // `expires_at_chrono` there; the `recreate_deleted_bilty` path has no
+    // such gate (a superadmin reissuing a number isn't "buying" access), so
+    // a stale past expiry is treated the same as missing one here rather
+    // than producing a bilty that's already expired at creation.
+    let expires_at = match expires_at_chrono {
+        Some(dt) if dt > Utc::now() => dt,
+        _ => indian_midnight_deadline(Utc::now()),
+    };
 
     let payment_amount = current_user.bilty_access_amount.unwrap_or(DEFAULT_BILTY_ACCESS_AMOUNT);
     let payment_paid_at = current_user.bilty_access_paid_at.map(|dt| dt.to_chrono()).unwrap_or_else(Utc::now);

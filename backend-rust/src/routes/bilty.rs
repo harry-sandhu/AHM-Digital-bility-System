@@ -24,6 +24,11 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/generate", get(handlers::generate_bilty))
         .route("/my", get(handlers::get_my_bilty))
         .route("/all", get(handlers::get_all_bilty))
+        .route("/deleted-numbers", get(handlers::list_deleted_numbers))
+        .route(
+            "/deleted-numbers/{consignmentNo}/recreate",
+            post(handlers::recreate_deleted_bilty),
+        )
         .route(
             "/extract-bill",
             post(handlers::extract_bill_data).layer(

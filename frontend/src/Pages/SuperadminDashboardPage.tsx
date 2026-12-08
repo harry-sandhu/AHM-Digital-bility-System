@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import { getAllBilties } from "../api/biltyApi";
+import { getAllBilties, getDeletedNumbers, recreateDeletedBilty, type DeletedNumber } from "../api/biltyApi";
 import { getAllUsers } from "../api/usersApi";
 import {
   createRange,
@@ -14,10 +15,13 @@ import type { UserRecord } from "../types/user";
 import type { NumberRange, NumberRangeScope } from "../types/numberRange";
 
 const SuperadminDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [biltiesCount, setBiltiesCount] = useState(0);
   const [ranges, setRanges] = useState<NumberRange[]>([]);
+  const [deletedNumbers, setDeletedNumbers] = useState<DeletedNumber[]>([]);
+  const [recreatingNo, setRecreatingNo] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -32,19 +36,37 @@ const SuperadminDashboardPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const [usersResponse, biltiesResponse, rangesResponse] = await Promise.all([
+      const [usersResponse, biltiesResponse, rangesResponse, deletedNumbersResponse] = await Promise.all([
         getAllUsers(),
         getAllBilties(),
         getRanges(),
+        getDeletedNumbers(),
       ]);
 
       setUsers(usersResponse.data);
       setBiltiesCount(biltiesResponse.data.length);
       setRanges(rangesResponse.data);
+      setDeletedNumbers(deletedNumbersResponse.data);
     } catch (err) {
       showError(getApiErrorMessage(err, "Failed to load superadmin dashboard"));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRecreate = async (consignmentNo: number) => {
+    if (!window.confirm(`Create a new bilty reusing deleted consignment no. ${consignmentNo}?`)) {
+      return;
+    }
+
+    setRecreatingNo(consignmentNo);
+    try {
+      const response = await recreateDeletedBilty(consignmentNo);
+      navigate(`/bilty/edit/${response.data.biltyId}`);
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to recreate this consignment number"));
+    } finally {
+      setRecreatingNo(null);
     }
   };
 
@@ -335,6 +357,44 @@ const SuperadminDashboardPage: React.FC = () => {
                 ))}
               </div>
             </>
+          )}
+        </section>
+
+        <section className="card mt-8 p-6">
+          <h2 className="text-2xl font-bold text-slate-900">Deleted Numbers</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Consignment numbers freed by deleting a bilty. Only a superadmin can give one back out —
+            everyone else's auto-generated bilties skip these.
+          </p>
+          {loading ? (
+            <p className="mt-5 text-slate-500">Loading...</p>
+          ) : deletedNumbers.length === 0 ? (
+            <p className="mt-5 text-sm text-slate-500">No deleted consignment numbers right now.</p>
+          ) : (
+            <div className="mt-5 space-y-3">
+              {deletedNumbers.map((entry) => (
+                <div
+                  key={entry.consignmentNo}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">Consignment No. {entry.consignmentNo}</p>
+                    <p className="text-xs text-slate-500">
+                      Was {entry.originalBiltyNumber} · deleted by {entry.deletedByName} on{" "}
+                      {new Date(entry.deletedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={recreatingNo === entry.consignmentNo}
+                    onClick={() => void handleRecreate(entry.consignmentNo)}
+                    className="rounded-full bg-accent-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {recreatingNo === entry.consignmentNo ? "Creating..." : "Create bilty with this number"}
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </section>
       </div>
