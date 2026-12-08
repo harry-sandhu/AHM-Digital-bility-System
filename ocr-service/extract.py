@@ -793,7 +793,23 @@ def extract(boxes):
         # when they are all in the same unit.
         if "actualWt" not in fields:
             lo, hi = desc_hdr.y1 + 8, (end or desc_hdr.y1 + 600)
-            qtys = [m for i in page.items if i.x0 > desc_hdr.x1 and lo <= i.cy <= hi for m in [QTY_RE.fullmatch(i.text.strip())] if m]
+            # Restrict to the Quantity column itself. Without this, a per-item "Rate per KG/KGS"
+            # cell (e.g. "65.00 KGS") that happens to be OCR'd/joined as one token gets counted as
+            # a second weight quantity alongside the real one, inflating the sum - seen in practice
+            # on a two-line invoice where only one row's rate+unit were close enough to merge into
+            # a single word, adding an extra ~65 kg that isn't part of the actual weight at all.
+            qty_hdr = page.anchor_any(["quantity", "qty"])
+            x_lo, x_hi = desc_hdr.x1, 1e9
+            if qty_hdr:
+                # Column boundaries sit midway between adjacent header labels - a column's own
+                # values can start well left of its header word (right-aligned numbers, a wider
+                # cell than its label), so splitting on the header words' own x0 is too tight.
+                row = sorted((i for i in page.items if abs(i.cy - qty_hdr.cy) < max(qty_hdr.h, 10)), key=lambda i: i.x0)
+                prev_col = max((i.x0 for i in row if i.x0 < qty_hdr.x0), default=None)
+                next_col = min((i.x0 for i in row if i.x0 > qty_hdr.x0 + qty_hdr.h), default=None)
+                x_lo = (prev_col + qty_hdr.x0) / 2 if prev_col is not None else desc_hdr.x1
+                x_hi = (qty_hdr.x0 + next_col) / 2 if next_col is not None else 1e9
+            qtys = [m for i in page.items if x_lo <= i.x0 <= x_hi and lo <= i.cy <= hi for m in [QTY_RE.fullmatch(i.text.strip())] if m]
             wts = [m for m in qtys if m.group(2).upper() in _WEIGHT_UNITS]
             if wts and len({_WEIGHT_UNITS[m.group(2).upper()] for m in wts}) == 1 and len(wts) == len(qtys):
                 total = sum(float(m.group(1).replace(",", "")) for m in wts)
