@@ -42,8 +42,8 @@ const FEATURES: Array<{ title: string; description: string }> = [
     description: "Every change to a printed or expired bilty keeps the earlier version as a backup, automatically.",
   },
   {
-    title: "Role-based access",
-    description: "Separate logins for super admin, admin and user - three roles, nothing more - so everyone sees only what their work needs.",
+    title: "Works right from a phone",
+    description: "Fill in and print a bilty from a phone at the loading point - no computer needed, no waiting till you're back at the office.",
   },
   {
     title: "GST handled for you",
