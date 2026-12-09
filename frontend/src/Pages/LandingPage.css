@@ -60,16 +60,6 @@
     height: 3px;
     transform: translateY(-50%);
     background-image: repeating-linear-gradient(90deg, #fdfbf5 0 22px, transparent 22px 42px);
-    animation: lane-dash 1.1s linear infinite;
-}
-
-@keyframes lane-dash {
-    from {
-        background-position-x: 0;
-    }
-    to {
-        background-position-x: -42px;
-    }
 }
 
 .landing-highway__traffic {
