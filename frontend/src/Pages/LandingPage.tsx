@@ -43,7 +43,7 @@ const FEATURES: Array<{ title: string; description: string }> = [
   },
   {
     title: "Role-based access",
-    description: "Separate logins for super admin, admin and drivers, so everyone sees only what their work needs.",
+    description: "Separate logins for super admin, admin and user - three roles, nothing more - so everyone sees only what their work needs.",
   },
   {
     title: "GST handled for you",
