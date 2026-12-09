@@ -33,7 +33,7 @@
 
 .loader-truck {
     opacity: 0;
-    animation: loader-truck-drive 1.8s cubic-bezier(0.45, 0, 0.2, 1) 1s infinite;
+    animation: loader-truck-drive 2.1s cubic-bezier(0.3, 0, 0.25, 1) 1s infinite;
 }
 
 @keyframes loader-page-in {
@@ -53,25 +53,34 @@
 @keyframes loader-truck-drive {
     0% {
         opacity: 0;
-        transform: translate(-70px, 55px) scale(0.6);
+        transform: translate(-74px, 47px);
     }
-    12% {
+    8% {
         opacity: 1;
     }
-    70% {
-        opacity: 1;
-        transform: translate(0, 0) scale(1);
+    20% {
+        transform: translate(-61.9px, 33.5px);
     }
-    85% {
-        opacity: 1;
-        transform: translate(0, 0) scale(1);
+    45% {
+        transform: translate(-46px, 21.25px);
     }
-    92% {
+    65% {
+        transform: translate(-25.6px, 10.2px);
+    }
+    80% {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
+    90% {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
+    97% {
         opacity: 0;
     }
     100% {
         opacity: 0;
-        transform: translate(-70px, 55px) scale(0.6);
+        transform: translate(-74px, 47px);
     }
 }
 
