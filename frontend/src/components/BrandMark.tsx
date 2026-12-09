@@ -1,5 +1,4 @@
 import React from "react";
-import BrandLogo from "./BrandLogo";
 
 type BrandMarkProps = {
   compact?: boolean;
@@ -9,7 +8,11 @@ type BrandMarkProps = {
 const BrandMark: React.FC<BrandMarkProps> = ({ compact = false, dark = false }) => {
   return (
     <div className={`flex items-center ${compact ? "gap-3" : "gap-4"}`}>
-      <BrandLogo size={compact ? 44 : 64} className="flex-none rounded-xl shadow-sm" />
+      <img
+        src="/logo.png"
+        alt="Apnibilty"
+        className={`flex-none rounded-xl object-contain shadow-sm ${compact ? "h-11 w-11" : "h-16 w-16"}`}
+      />
       <div>
         <p className={`font-display font-semibold tracking-wide ${compact ? "text-base" : "text-2xl"} ${dark ? "text-brand-900" : "text-white"}`}>
           Apnibilty
