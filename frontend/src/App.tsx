@@ -21,6 +21,7 @@ import BiltyTermsPage from "./Pages/BiltyTermsPage";
 import SuperadminDashboardPage from "./Pages/SuperadminDashboardPage";
 import BiltyEditPage from "./Pages/BiltyEditPage";
 import SuggestionsPage from "./Pages/SuggestionsPage";
+import RaastaCheckPage from "./Pages/RaastaCheckPage";
 import LoadingScreen from "./components/LoadingScreen";
 
 const ProtectedRoute: React.FC<{
@@ -49,6 +50,7 @@ const AppRoutes = () => {
 
   return (
     <Routes>
+      <Route path="/raasta-check" element={<RaastaCheckPage />} />
       <Route
         path="/login"
         element={!token ? <LoginPage /> : <Navigate to="/" replace />}

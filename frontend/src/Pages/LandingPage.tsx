@@ -138,6 +138,12 @@ const LandingPage: React.FC = () => {
           <BrandMark compact />
           <div className="flex items-center gap-3">
             <Link
+              to="/raasta-check"
+              className="hidden rounded-2xl border border-white/25 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/45 hover:bg-white/5 sm:inline-flex"
+            >
+              Raasta Check
+            </Link>
+            <Link
               to="/login"
               className="rounded-2xl border border-white/25 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/45 hover:bg-white/5"
             >
@@ -177,6 +183,13 @@ const LandingPage: React.FC = () => {
               I already have an account
             </Link>
           </div>
+          <p className="mt-6 text-sm text-paper-100/70">
+            Not ready to sign up?{" "}
+            <Link to="/raasta-check" className="font-semibold text-white underline underline-offset-4">
+              Try Raasta Check
+            </Link>{" "}
+            - free weather &amp; route tool, no account needed.
+          </p>
         </section>
 
         <HighwayLane overlay />
