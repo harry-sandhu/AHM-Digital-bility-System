@@ -87,8 +87,8 @@ const TearStrip: React.FC<{ toward: "paper" | "highway" }> = ({ toward }) => (
   </svg>
 );
 
-/* A bird's-eye (top-down) truck, matching the overhead view of the lane
-   it drives on - the way traffic reads on a map, not a side elevation. */
+/* Bird's-eye (top-down) traffic, matching the overhead view of the lane
+   it drives on - the way it reads on a map, not a side elevation. */
 const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
   <svg viewBox="0 0 44 18" className={className} aria-hidden="true">
     <rect x="1" y="2" width="26" height="12.5" rx="2" fill="#fdfbf5" stroke="#0d141c" strokeWidth="1" />
@@ -99,15 +99,31 @@ const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
   </svg>
 );
 
+const CarSilhouette: React.FC<{ className: string }> = ({ className }) => (
+  <svg viewBox="0 0 28 16" className={className} aria-hidden="true">
+    <rect x="1.5" y="3" width="23" height="10" rx="4" fill="#dfe3e8" stroke="#0d141c" strokeWidth="1" />
+    <rect x="9" y="4.5" width="10" height="7" rx="2" fill="#1a222c" opacity="0.85" />
+    <rect x="24.5" y="6.5" width="2.2" height="3" rx="0.6" fill="#f5720f" />
+  </svg>
+);
+
+const AutoSilhouette: React.FC<{ className: string }> = ({ className }) => (
+  <svg viewBox="0 0 20 16" className={className} aria-hidden="true">
+    <rect x="2" y="2" width="14" height="12" rx="3.5" fill="#f2c14e" stroke="#0d141c" strokeWidth="1" />
+    <rect x="8.5" y="4" width="6" height="8" rx="1.5" fill="#1a222c" opacity="0.8" />
+    <rect x="16" y="6.5" width="2" height="3" rx="0.6" fill="#f5720f" />
+  </svg>
+);
+
 const HighwayLane: React.FC<{ overlay?: boolean }> = ({ overlay = false }) => (
   <div className={`landing-highway__lane ${overlay ? "landing-highway__lane--overlay" : ""}`} aria-hidden="true">
     <div className="landing-highway__traffic landing-highway__traffic--top">
       <TruckSilhouette className="landing-highway__truck landing-highway__truck--1" />
-      <TruckSilhouette className="landing-highway__truck landing-highway__truck--2" />
+      <CarSilhouette className="landing-highway__truck landing-highway__truck--2" />
     </div>
     <div className="landing-highway__median" />
     <div className="landing-highway__traffic landing-highway__traffic--bottom">
-      <TruckSilhouette className="landing-highway__truck landing-highway__truck--1" />
+      <AutoSilhouette className="landing-highway__truck landing-highway__truck--1" />
       <TruckSilhouette className="landing-highway__truck landing-highway__truck--2" />
     </div>
   </div>
