@@ -87,6 +87,9 @@
     bottom: 0;
 }
 
+/* Both vehicles in a lane share one speed (duration) and only differ by
+   a fixed delay offset, so they keep a constant following distance
+   forever instead of one catching up to and "hitting" the other. */
 .landing-highway__truck {
     position: absolute;
     bottom: 4px;
@@ -94,14 +97,13 @@
     height: 22px;
     width: auto;
     opacity: 0.85;
-    animation: truck-drive linear infinite;
+    animation: truck-drive 9s linear infinite;
 }
 
 .landing-highway__truck--1 {
     height: 26px;
     bottom: 3px;
     opacity: 1;
-    animation-duration: 7s;
     animation-delay: -1s;
 }
 
@@ -109,8 +111,7 @@
     height: 18px;
     bottom: 9px;
     opacity: 0.6;
-    animation-duration: 11s;
-    animation-delay: -5s;
+    animation-delay: -5.5s;
 }
 
 .landing-highway__traffic--bottom .landing-highway__truck {
