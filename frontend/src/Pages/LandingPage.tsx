@@ -57,12 +57,17 @@ const STEPS: Array<{ n: string; title: string; description: string }> = [
   { n: "3", title: "Print & go", description: "Print the Original and Duplicate, ready for the road." },
 ];
 
-function tornEdgePath(width = 1440, height = 34, teeth = 40): string {
+function tornEdgePath(width = 1440, height = 34, teeth = 56): string {
   const step = width / teeth;
+  let seed = 7;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   let d = `M0,${height} `;
   for (let i = 0; i <= teeth; i += 1) {
     const x = Math.round(i * step);
-    const y = i % 2 === 0 ? height - 20 : height - 7;
+    const y = i % 2 === 0 ? height - 14 - Math.round(rand() * 10) : height - 4 - Math.round(rand() * 6);
     d += `L${x},${y} `;
   }
   d += `L${width},${height} Z`;
@@ -85,10 +90,12 @@ const TearStrip: React.FC<{ toward: "paper" | "highway" }> = ({ toward }) => (
 /* A bird's-eye (top-down) truck, matching the overhead view of the lane
    it drives on - the way traffic reads on a map, not a side elevation. */
 const TruckSilhouette: React.FC<{ className: string }> = ({ className }) => (
-  <svg viewBox="0 0 40 16" className={className} aria-hidden="true">
-    <rect x="1" y="3" width="24" height="10" rx="2.5" fill="currentColor" />
-    <rect x="23" y="4" width="13" height="8" rx="2" fill="currentColor" opacity="0.85" />
-    <rect x="28" y="5.5" width="5" height="5" rx="1" fill="#1a222c" />
+  <svg viewBox="0 0 44 18" className={className} aria-hidden="true">
+    <rect x="1" y="2" width="26" height="12.5" rx="2" fill="#fdfbf5" stroke="#0d141c" strokeWidth="1" />
+    <rect x="3" y="2" width="22" height="12.5" fill="none" stroke="#0d141c" strokeWidth="0.6" strokeDasharray="3 2.5" opacity="0.5" />
+    <rect x="27" y="4" width="14" height="10.5" rx="2" fill="#c3cad4" stroke="#0d141c" strokeWidth="1" />
+    <rect x="33.5" y="6" width="6" height="6.5" rx="1" fill="#1a222c" />
+    <rect x="40.5" y="7.5" width="2.5" height="3.5" rx="0.6" fill="#f5720f" />
   </svg>
 );
 
