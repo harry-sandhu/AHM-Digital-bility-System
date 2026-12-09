@@ -21,6 +21,7 @@ import BiltyTermsPage from "./Pages/BiltyTermsPage";
 import SuperadminDashboardPage from "./Pages/SuperadminDashboardPage";
 import BiltyEditPage from "./Pages/BiltyEditPage";
 import SuggestionsPage from "./Pages/SuggestionsPage";
+import LoadingScreen from "./components/LoadingScreen";
 
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -43,11 +44,7 @@ const AppRoutes = () => {
   const { token, isInitializing } = useAuth();
 
   if (isInitializing) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-center text-sm text-slate-600">
-        Checking your saved session...
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (

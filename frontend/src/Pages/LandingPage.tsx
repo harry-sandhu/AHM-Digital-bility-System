@@ -269,7 +269,7 @@ const LandingPage: React.FC = () => {
         <HighwayLane />
         <footer className="relative z-10 border-t border-white/10">
           <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-paper-100/60">
-            &copy; {new Date().getFullYear()} Apnibilty, by AHM Transport Service. All rights reserved.
+            &copy; {new Date().getFullYear()} Apnibilty. All rights reserved.
           </div>
         </footer>
       </div>
