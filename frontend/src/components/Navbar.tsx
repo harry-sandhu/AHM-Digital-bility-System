@@ -35,20 +35,20 @@ const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-white/60 bg-white/80 backdrop-blur-xl">
+    <header className="no-print sticky top-0 z-40 border-b border-brand-100 bg-paper-50/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
         <button onClick={() => navigate("/")} className="text-left">
           <BrandMark compact dark />
         </button>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-right text-xs text-slate-600 shadow-sm">
+          <div className="rounded-full border border-brand-100 bg-white px-3 py-2 text-right text-xs text-slate-600 shadow-sm">
             <p className="font-semibold text-slate-900">{user?.name}</p>
             <p className="capitalize">{user?.role}</p>
           </div>
           <button
             onClick={() => navigate("/")}
-            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+            className="rounded-full border border-brand-100 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-brand-200 hover:bg-brand-50"
           >
             Home
           </button>
@@ -61,7 +61,7 @@ const Navbar: React.FC = () => {
           {user?.role === "superadmin" && (
             <button
               onClick={() => navigate("/users")}
-              className="rounded-full border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200"
+              className="rounded-full border border-brand-100 bg-brand-50 px-4 py-2 text-sm font-medium text-brand-700 transition hover:bg-brand-100"
             >
               Users
             </button>
