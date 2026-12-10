@@ -54,6 +54,12 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!(error = %err, "suggestion backfill failed (will retry next start)");
     }
 
+    match utils::number_allocation::cleanup_stale_deleted_numbers(&db).await {
+        Ok(0) => {}
+        Ok(count) => tracing::info!(count, "cleaned up stale deleted-numbers entries"),
+        Err(err) => tracing::warn!(error = %err, "deleted-numbers cleanup failed (will retry next start)"),
+    }
+
     seeder::seed_superadmin(
         &db,
         config.superadmin_phone.as_deref(),

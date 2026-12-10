@@ -42,21 +42,25 @@ pub async fn delete_bilty(
             .await?;
 
         if let Some(range) = range {
-            // The freed number is kept out of normal auto-allocation (see
-            // `get_used_numbers`) — only a superadmin can give it back out,
-            // via the "Deleted Numbers" list.
-            state
-                .db
-                .collection::<Document>("deletednumbers")
-                .insert_one(doc! {
-                    "consignmentNo": consignment_no,
-                    "rangeId": range.id,
-                    "originalBiltyNumber": &bilty.bilty_number,
-                    "deletedBy": current_user.id,
-                    "deletedByName": &current_user.name,
-                    "deletedAt": BsonDateTime::now(),
-                })
-                .await?;
+            // Only quarantine this as a genuine mid-sequence gap if a higher
+            // number in the range has actually been issued to someone else —
+            // otherwise this was the newest number ever given out, and
+            // nothing is lost by just handing it straight back to normal
+            // auto-allocation instead of making a superadmin reissue it.
+            if has_higher_used_number(&state.db, consignment_no, range.range_end).await? {
+                state
+                    .db
+                    .collection::<Document>("deletednumbers")
+                    .insert_one(doc! {
+                        "consignmentNo": consignment_no,
+                        "rangeId": range.id,
+                        "originalBiltyNumber": &bilty.bilty_number,
+                        "deletedBy": current_user.id,
+                        "deletedByName": &current_user.name,
+                        "deletedAt": BsonDateTime::now(),
+                    })
+                    .await?;
+            }
 
             reset_range_to_first_available(&state.db, range.id).await?;
         }
