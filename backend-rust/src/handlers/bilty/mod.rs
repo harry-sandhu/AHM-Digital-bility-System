@@ -24,8 +24,8 @@ use crate::{
         bill_extraction::extract_bill_fields,
         datetime::{indian_midnight_deadline, is_past_deadline},
         number_allocation::{
-            allocate_consignment_number, reset_range_to_first_available, AllocationError,
-            NO_CONSIGNMENT_NUMBERS_ERROR,
+            allocate_consignment_number, has_higher_used_number, reset_range_to_first_available,
+            AllocationError, NO_CONSIGNMENT_NUMBERS_ERROR,
         },
         ocr::extract_text_from_pdf,
         pricing::get_bilty_access_amount,

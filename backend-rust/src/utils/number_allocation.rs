@@ -160,6 +160,64 @@ pub async fn allocate_consignment_number(
     Err(AllocationError::NoNumbersAvailable)
 }
 
+/// Whether any real bilty already holds a consignment number higher than
+/// `consignment_no` within the same range (bounded by `range_end`) — used to
+/// decide if a freed number is a genuine mid-sequence gap (needs the
+/// superadmin-only Deleted Numbers flow) or just the trailing edge of the
+/// sequence (nothing was ever issued past it, so it's safe to hand straight
+/// back to normal auto-allocation instead).
+pub async fn has_higher_used_number(
+    db: &Database,
+    consignment_no: i64,
+    range_end: i64,
+) -> mongodb::error::Result<bool> {
+    let higher = db
+        .collection::<Document>("bilties")
+        .find_one(doc! {
+            "consignmentNo": { "$gt": consignment_no, "$lte": range_end }
+        })
+        .await?;
+    Ok(higher.is_some())
+}
+
+/// One-time-per-boot fix for `deletednumbers` entries inserted before the
+/// "only quarantine genuine mid-sequence gaps" rule above existed: anything
+/// sitting in there with nothing actually issued above it gets removed, and
+/// its range reset so normal auto-allocation picks the number back up.
+/// Idempotent — a clean boot finds nothing to do.
+pub async fn cleanup_stale_deleted_numbers(db: &Database) -> mongodb::error::Result<u64> {
+    let cursor = db
+        .collection::<crate::models::deleted_number::DeletedNumber>("deletednumbers")
+        .find(doc! {})
+        .await?;
+    let entries: Vec<_> = cursor.try_collect().await?;
+
+    let mut cleaned = 0u64;
+    let mut ranges_to_reset: HashSet<ObjectId> = HashSet::new();
+
+    for entry in entries {
+        let range = db
+            .collection::<NumberRange>("numberranges")
+            .find_one(doc! { "_id": entry.range_id })
+            .await?;
+        let Some(range) = range else { continue };
+
+        if !has_higher_used_number(db, entry.consignment_no, range.range_end).await? {
+            db.collection::<Document>("deletednumbers")
+                .delete_one(doc! { "_id": entry.id })
+                .await?;
+            ranges_to_reset.insert(entry.range_id);
+            cleaned += 1;
+        }
+    }
+
+    for range_id in ranges_to_reset {
+        reset_range_to_first_available(db, range_id).await?;
+    }
+
+    Ok(cleaned)
+}
+
 /// `resetRangeToFirstAvailable` (backend/src/utils/numberRange.ts) — used
 /// by `deleteBilty` to reclaim a freed consignment number. Always does a
 /// full rescan (there's no stale hint to seed from here, since the whole
