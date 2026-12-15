@@ -1,4 +1,4 @@
-# AHM Bilty System
+# Apnibilty
 
 A freight consignment-note ("bilty") management system. It lets authenticated users generate numbered bilties (consignment notes) against allocated numbering ranges, pay a tiered access fee based on freight value, and lets admins/superadmins manage users, numbering ranges, and all bilty records.
 
@@ -33,7 +33,7 @@ Based on the models, controllers, and routes in this repository:
 ## Project Structure
 
 ```
-AHM Bilty System/
+Apnibilty/
 ├── backend-rust/
 │   └── src/
 │       ├── main.rs             # Entry point, DB connection, superadmin seeding, server start
