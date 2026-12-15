@@ -5,7 +5,8 @@ pub async fn generate_bilty(
     current_user: UserRecord,
 ) -> Result<impl IntoResponse, AppError> {
     let expires_at_chrono = current_user.bilty_access_expires_at.map(|dt| dt.to_chrono());
-    if !current_user.payment_exempt && is_past_deadline(expires_at_chrono) {
+    let is_payment_exempt = current_user.payment_exempt || current_user.role == Role::Superadmin;
+    if !is_payment_exempt && is_past_deadline(expires_at_chrono) {
         return Err(AppError::new(
             StatusCode::PAYMENT_REQUIRED,
             "Payment required before bilty generation",

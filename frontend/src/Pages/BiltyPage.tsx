@@ -4,17 +4,13 @@ import Navbar from "../components/Navbar";
 import BiltyForm from "../components/BiltyForm";
 import { useAuth } from "../context/AuthContext";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
+import { hasActiveBiltyAccess } from "../utils/biltyAccess";
 
 const BiltyPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const hasAcceptedTerms = sessionStorage.getItem(BILTY_TERMS_ACCEPTED_KEY) === "true";
-  const paymentDeadline = user?.biltyAccessExpiresAt
-    ? new Date(user.biltyAccessExpiresAt)
-    : null;
-  const hasActivePayment = Boolean(
-    user?.paymentExempt || (paymentDeadline && paymentDeadline.getTime() >= Date.now())
-  );
+  const hasActivePayment = hasActiveBiltyAccess(user);
 
   if (!hasAcceptedTerms) {
     return <Navigate to="/bilty/terms" replace />;

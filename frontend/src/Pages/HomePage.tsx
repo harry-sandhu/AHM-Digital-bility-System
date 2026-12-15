@@ -4,6 +4,8 @@ import Navbar from "../components/Navbar";
 import BiltyList from "../components/BiltyList";
 import { useAuth } from "../context/AuthContext";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
+import { clearBiltyDraft, readBiltyDraft } from "../utils/biltyDraft";
+import { hasActiveBiltyAccess } from "../utils/biltyAccess";
 
 const HomePage: React.FC = () => {
   const { user } = useAuth();
@@ -13,12 +15,21 @@ const HomePage: React.FC = () => {
   const paymentDeadline = user?.biltyAccessExpiresAt
     ? new Date(user.biltyAccessExpiresAt)
     : null;
-  const hasActivePayment = Boolean(
-    user?.paymentExempt || (paymentDeadline && paymentDeadline.getTime() >= Date.now())
-  );
+  const hasActivePayment = hasActiveBiltyAccess(user);
   const paymentAmount = user?.biltyAccessAmount || 200;
+  // Today's draft bilty has already been printed — "Continue" would just
+  // reopen a finished, locked bilty, so offer a fresh one instead.
+  const draft = readBiltyDraft(user?.id);
+  const lastBiltyDone = Boolean(draft?.hasSavedBilty && draft?.printedAt);
 
   const handleStartBiltyFlow = () => {
+    if (hasActivePayment && lastBiltyDone) {
+      sessionStorage.removeItem(BILTY_TERMS_ACCEPTED_KEY);
+      clearBiltyDraft(user?.id);
+      navigate("/bilty/terms");
+      return;
+    }
+
     if (!hasAcceptedTerms) {
       // Terms acceptance lives in sessionStorage and can get evicted (new tab,
       // backgrounded app, restart) independently of whether a draft exists —
@@ -53,9 +64,11 @@ const HomePage: React.FC = () => {
     },
     {
       title: "Payment",
-      value: hasActivePayment ? "Active" : "From ₹200",
+      value: hasActivePayment ? (paymentDeadline ? "Active" : "Exempt") : "From ₹200",
       description: hasActivePayment
-        ? `Bilty access is active until ${paymentDeadline?.toLocaleString() || "midnight"}.`
+        ? paymentDeadline
+          ? `Bilty access is active until ${paymentDeadline.toLocaleString()}.`
+          : "You don't need to pay for bilty access."
         : "Payment is required before bilty number generation.",
     },
   ];
@@ -83,10 +96,14 @@ const HomePage: React.FC = () => {
               </p>
               <div className="mt-6 rounded-card border border-brand-100 bg-brand-50 px-5 py-4 text-sm leading-6 text-brand-800">
                 {hasActivePayment ? (
-                  <span>
-                    Bilty access is active for ₹{paymentAmount}. Please fill and save the bilty before{" "}
-                    {paymentDeadline?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) || "midnight"}.
-                  </span>
+                  paymentDeadline ? (
+                    <span>
+                      Bilty access is active for ₹{paymentAmount}. Please fill and save the bilty before{" "}
+                      {paymentDeadline.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
+                    </span>
+                  ) : (
+                    <span>You don't need to pay for bilty access — go ahead and create a bilty.</span>
+                  )
                 ) : (
                   <span>
                     Next step: review the terms, pay ₹{paymentAmount}, then generate the bilty number.
@@ -98,7 +115,7 @@ const HomePage: React.FC = () => {
                   onClick={handleStartBiltyFlow}
                   className="rounded-2xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-200 transition hover:bg-brand-700"
                 >
-                  {hasActivePayment ? "Continue Bilty Flow" : "Start New Bilty"}
+                  {hasActivePayment && !lastBiltyDone ? "Continue Bilty Flow" : "Start New Bilty"}
                 </button>
                 {user?.role === "superadmin" && (
                   <button

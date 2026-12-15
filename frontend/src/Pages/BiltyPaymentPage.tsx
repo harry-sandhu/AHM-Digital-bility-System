@@ -7,6 +7,7 @@ import { purchaseBiltyAccess } from "../api/biltyApi";
 import { getApiErrorMessage } from "../utils/apiError";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
 import { getBiltyAccessAmount } from "../utils/biltyPricing";
+import { hasActiveBiltyAccess } from "../utils/biltyAccess";
 
 const formatDeadline = (deadline?: string | null) => {
   if (!deadline) {
@@ -25,12 +26,7 @@ const BiltyPaymentPage: React.FC = () => {
   const { showError } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [freightAmount, setFreightAmount] = useState("");
-  const paymentDeadline = user?.biltyAccessExpiresAt
-    ? new Date(user.biltyAccessExpiresAt)
-    : null;
-  const hasActivePayment = Boolean(
-    paymentDeadline && paymentDeadline.getTime() >= Date.now()
-  );
+  const hasActivePayment = hasActiveBiltyAccess(user);
   const parsedFreightAmount = Number(freightAmount);
   const hasValidFreightAmount = Number.isFinite(parsedFreightAmount) && parsedFreightAmount > 0;
   const amount = hasValidFreightAmount
@@ -47,6 +43,13 @@ const BiltyPaymentPage: React.FC = () => {
   }
 
   const handleContinue = async () => {
+    // Already exempt or still within today's paid window — nothing to
+    // charge, so skip straight to the bilty instead of re-purchasing.
+    if (hasActivePayment) {
+      navigate("/bilty");
+      return;
+    }
+
     if (!hasValidFreightAmount) {
       showError("Enter a valid freight amount greater than zero.");
       return;

@@ -8,7 +8,6 @@ import {
   normalizeBiltyFormData,
   type BiltyFormState,
 } from "../types/biltyForm";
-import BiltyDownloadButtons from "./BiltyDownloadButtons";
 
 type BiltyCardProps = {
   bilty: BiltyRecord;
@@ -94,7 +93,15 @@ const BiltyCard: React.FC<BiltyCardProps> = ({ bilty, role, onDelete }) => {
               {showDetails ? "Hide Details" : "Details"}
             </button>
           ) : null}
-          <BiltyDownloadButtons disabled={!hasDocumentData} size="sm" />
+          {hasDocumentData ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/bilty/edit/${bilty._id}?autoprint=1`)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
+            >
+              Print
+            </button>
+          ) : null}
           {canEdit ? (
             <button
               type="button"
@@ -286,7 +293,7 @@ const BiltyList: React.FC = () => {
             {role === "superadmin" ? "All Bilties" : "My Bilties"}
           </h2>
           <p className="mt-2 text-sm text-slate-500">
-            Open a saved bilty with Edit Bilty to print it again.
+            Use Print to print a saved bilty again, or Edit Bilty to change it first.
           </p>
         </div>
         <div className="rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-600">
