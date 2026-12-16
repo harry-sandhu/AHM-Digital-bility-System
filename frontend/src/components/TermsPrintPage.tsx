@@ -1,8 +1,12 @@
 import React from "react";
-import { TERMS, TERMS_SUBTITLE, TERMS_TITLE } from "../constants/terms";
+import { getTerms, TERMS_SUBTITLE, TERMS_TITLE } from "../constants/terms";
+import { useAuth } from "../context/AuthContext";
 
 /** The terms as the last printed page of a bilty (once per print, not once per copy). */
-const TermsPrintPage: React.FC = () => (
+const TermsPrintPage: React.FC = () => {
+  const { user } = useAuth();
+  const terms = getTerms(user?.tenantLetterhead?.companyName);
+  return (
   <div
     className="box-border h-full w-full bg-white text-black"
     style={{ padding: "16mm 18mm", fontFamily: "inherit" }}
@@ -15,7 +19,7 @@ const TermsPrintPage: React.FC = () => (
         {TERMS_SUBTITLE}
       </p>
       <ol style={{ listStyle: "decimal", paddingLeft: "7mm", fontSize: "9.6pt", lineHeight: 1.38 }}>
-        {TERMS.map((term) => (
+        {terms.map((term) => (
           <li key={term} style={{ marginBottom: "2.6mm", paddingLeft: "1mm", textAlign: "justify" }}>
             {term}
           </li>
@@ -23,6 +27,7 @@ const TermsPrintPage: React.FC = () => (
       </ol>
     </div>
   </div>
-);
+  );
+};
 
 export default TermsPrintPage;

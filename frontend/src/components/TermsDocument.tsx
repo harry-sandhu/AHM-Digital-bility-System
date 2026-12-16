@@ -1,6 +1,7 @@
 import React from "react";
 import BrandMark from "./BrandMark";
-import { TERMS, TERMS_SUBTITLE, TERMS_TITLE } from "../constants/terms";
+import { getTerms, TERMS_SUBTITLE, TERMS_TITLE } from "../constants/terms";
+import { useAuth } from "../context/AuthContext";
 
 type TermsDocumentProps = {
   printable?: boolean;
@@ -11,6 +12,8 @@ const TermsDocument: React.FC<TermsDocumentProps> = ({
   printable = false,
   className = "",
 }) => {
+  const { user } = useAuth();
+  const terms = getTerms(user?.tenantLetterhead?.companyName);
   return (
     <section
       className={`rounded-card border border-slate-200 bg-white ${
@@ -34,7 +37,7 @@ const TermsDocument: React.FC<TermsDocumentProps> = ({
       </div>
 
       <ol className="list-decimal space-y-3 pl-6 text-sm leading-6 text-slate-800">
-        {TERMS.map((term) => (
+        {terms.map((term) => (
           <li key={term} className="pl-1">
             {term}
           </li>

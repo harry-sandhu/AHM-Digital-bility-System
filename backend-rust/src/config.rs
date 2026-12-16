@@ -10,6 +10,10 @@ pub struct Config {
     /// Base URL of the local OCR service, e.g. http://127.0.0.1:8787. Optional.
     pub ocr_service_url: Option<String>,
     pub ocr_service_key: Option<String>,
+    /// First entry of `allowed_origins` — used to build tenant-invite and
+    /// Cashfree return URLs. Not re-read from an env var of its own.
+    pub frontend_url: String,
+    pub cashfree: Option<crate::utils::cashfree::CashfreeConfig>,
 }
 
 impl Config {
@@ -31,12 +35,18 @@ impl Config {
         let mongo_uri = env::var("MONGO_URI")
             .unwrap_or_else(|_| "mongodb://localhost:27017/bilty".to_string());
 
-        let allowed_origins = env::var("FRONTEND_URL")
+        let allowed_origins: Vec<String> = env::var("FRONTEND_URL")
             .unwrap_or_else(|_| "https://ahm-digital-bility-system.vercel.app".to_string())
             .split(',')
             .map(|origin| origin.trim().to_string())
             .filter(|origin| !origin.is_empty())
             .collect();
+
+        let frontend_url = allowed_origins
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "https://ahm-digital-bility-system.vercel.app".to_string());
+        let cashfree = crate::utils::cashfree::CashfreeConfig::from_env();
 
         Ok(Self {
             port,
@@ -47,6 +57,8 @@ impl Config {
             superadmin_password: env::var("SUPERADMIN_PASSWORD").ok(),
             ocr_service_url: env::var("OCR_SERVICE_URL").ok().filter(|v| !v.trim().is_empty()),
             ocr_service_key: env::var("OCR_SERVICE_KEY").ok().filter(|v| !v.is_empty()),
+            frontend_url,
+            cashfree,
         })
     }
 }

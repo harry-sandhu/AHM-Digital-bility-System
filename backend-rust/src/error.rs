@@ -13,6 +13,11 @@ use serde_json::json;
 pub struct AppError {
     pub status: StatusCode,
     pub message: String,
+    /// Optional machine-readable discriminator, added alongside `message`
+    /// in the JSON body as `code`, for a 402 that the frontend must
+    /// distinguish from another (see TENANT_SUBSCRIPTION_LOCKED vs. the
+    /// per-bilty payment gate, both of which use 402).
+    pub code: Option<&'static str>,
 }
 
 impl AppError {
@@ -20,6 +25,15 @@ impl AppError {
         Self {
             status,
             message: message.into(),
+            code: None,
+        }
+    }
+
+    pub fn with_code(status: StatusCode, message: impl Into<String>, code: &'static str) -> Self {
+        Self {
+            status,
+            message: message.into(),
+            code: Some(code),
         }
     }
 
@@ -30,7 +44,11 @@ impl AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        (self.status, Json(json!({ "error": self.message }))).into_response()
+        let mut body = json!({ "error": self.message });
+        if let Some(code) = self.code {
+            body["code"] = json!(code);
+        }
+        (self.status, Json(body)).into_response()
     }
 }
 

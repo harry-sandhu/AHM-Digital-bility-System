@@ -933,16 +933,17 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
               onSelectPacking={isLocked ? undefined : handleSelectPacking}
             onSelectDelivery={isLocked ? undefined : handleSelectDelivery}
               suggestions={suggestions}
+              letterhead={user?.tenantLetterhead}
             />
           </div>
           {printOriginal ? (
             <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} />
+              <BiltyDocument formData={formData} letterhead={user?.tenantLetterhead} />
             </div>
           ) : null}
           {printDuplicate ? (
             <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} basisCopy />
+              <BiltyDocument formData={formData} basisCopy letterhead={user?.tenantLetterhead} />
             </div>
           ) : null}
           {/* Terms & conditions: opt-in via the checkbox above, not printed by default */}

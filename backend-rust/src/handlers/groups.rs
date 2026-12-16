@@ -37,7 +37,7 @@ pub async fn list_groups(
     let cursor = state
         .db
         .collection::<Group>("groups")
-        .find(doc! {})
+        .find(crate::utils::tenant::tenant_filter(current_user.tenant_id))
         .sort(doc! { "name": 1 })
         .await?;
     let groups: Vec<Group> = cursor.try_collect().await?;
@@ -63,7 +63,9 @@ pub async fn create_group(
     }
 
     let groups = state.db.collection::<Group>("groups");
-    if groups.find_one(doc! { "name": &name }).await?.is_some() {
+    let mut dup_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    dup_filter.insert("name", &name);
+    if groups.find_one(dup_filter).await?.is_some() {
         return Err(bad_request("A group with that name already exists"));
     }
 
@@ -71,6 +73,7 @@ pub async fn create_group(
         id: ObjectId::new(),
         name: name.clone(),
         created_at: Some(BsonDateTime::now()),
+        tenant_id: current_user.tenant_id,
     };
     groups.insert_one(&group).await?;
 
@@ -120,15 +123,19 @@ pub async fn assign_user_to_group(
     let user_oid = ObjectId::parse_str(&user_id).map_err(|_| bad_request("Invalid user id"))?;
 
     let users = state.db.collection::<UserRecord>("users");
+    let mut user_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    user_filter.insert("_id", user_oid);
     let target = users
-        .find_one(doc! { "_id": user_oid })
+        .find_one(user_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
 
+    let mut group_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    group_filter.insert("_id", group_oid);
     state
         .db
         .collection::<Group>("groups")
-        .find_one(doc! { "_id": group_oid })
+        .find_one(group_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Group not found"))?;
 

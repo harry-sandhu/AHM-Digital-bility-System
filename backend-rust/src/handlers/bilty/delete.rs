@@ -17,10 +17,12 @@ pub async fn delete_bilty(
     let object_id =
         ObjectId::parse_str(&id).map_err(|_| AppError::internal("Failed to delete bilty"))?;
 
+    let mut delete_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    delete_filter.insert("_id", object_id);
     let bilty = state
         .db
         .collection::<Bilty>("bilties")
-        .find_one_and_delete(doc! { "_id": object_id })
+        .find_one_and_delete(delete_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Bilty not found"))?;
 
@@ -28,17 +30,17 @@ pub async fn delete_bilty(
     // range still gets its `nextNumber` reclaimed if it numerically
     // contains the freed number, matching Node's query exactly.
     if let Some(consignment_no) = bilty.consignment_no {
+        let mut range_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+        range_filter.insert("rangeStart", doc! { "$lte": consignment_no });
+        range_filter.insert("rangeEnd", doc! { "$gte": consignment_no });
+        range_filter.insert("$or", vec![
+            doc! { "scope": "master" },
+            doc! { "scope": "personal", "userId": bilty.created_by },
+        ]);
         let range = state
             .db
             .collection::<NumberRange>("numberranges")
-            .find_one(doc! {
-                "rangeStart": { "$lte": consignment_no },
-                "rangeEnd": { "$gte": consignment_no },
-                "$or": [
-                    { "scope": "master" },
-                    { "scope": "personal", "userId": bilty.created_by },
-                ],
-            })
+            .find_one(range_filter)
             .await?;
 
         if let Some(range) = range {
@@ -47,7 +49,7 @@ pub async fn delete_bilty(
             // otherwise this was the newest number ever given out, and
             // nothing is lost by just handing it straight back to normal
             // auto-allocation instead of making a superadmin reissue it.
-            if has_higher_used_number(&state.db, consignment_no, range.range_end).await? {
+            if has_higher_used_number(&state.db, current_user.tenant_id, consignment_no, range.range_end).await? {
                 state
                     .db
                     .collection::<Document>("deletednumbers")
@@ -58,6 +60,10 @@ pub async fn delete_bilty(
                         "deletedBy": current_user.id,
                         "deletedByName": &current_user.name,
                         "deletedAt": BsonDateTime::now(),
+                        "tenantId": match current_user.tenant_id {
+                            Some(id) => mongodb::bson::Bson::ObjectId(id),
+                            None => mongodb::bson::Bson::Null,
+                        },
                     })
                     .await?;
             }

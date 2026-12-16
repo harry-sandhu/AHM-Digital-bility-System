@@ -348,12 +348,38 @@ const TextAreaField: React.FC<TextAreaFieldProps> = ({
     );
 };
 
+export type BiltyLetterhead = {
+    companyName: string;
+    address: string;
+    phoneNumbers: string;
+    gstin: string;
+    pan: string;
+    email: string;
+    bankAccountNo: string;
+    bankIfsc: string;
+    bankBranch: string;
+};
+
+const DEFAULT_LETTERHEAD: BiltyLetterhead = {
+    companyName: "AHM TRANSPORT SERVICE",
+    address: "Rampur-Bilaspur Road, Vill. & Post Bhot - 244901 (Uttar Pradesh)",
+    phoneNumbers: "9411996304, 8077931418, 9690953645",
+    gstin: "09CPGPS1323P1ZD",
+    pan: "CPGPS1323P",
+    email: "ahmtptservice@gmail.com",
+    bankAccountNo: "918020094902004",
+    bankIfsc: "UTIB0000795",
+    bankBranch: "Axis Bank, Rampur",
+};
+
 type BiltyDocumentProps = {
   formData: BiltyFormState;
   onChange?: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   freightReadOnly?: boolean;
   basisCopy?: boolean;
   className?: string;
+    /** A tenant's own company branding. Omit to keep AHM's own letterhead. */
+    letterhead?: BiltyLetterhead | null;
     documentRef?: React.Ref<HTMLDivElement>;
     fontSize?: CSSProperties["fontSize"];
     onSelectConsignor?: (address: string, gstin: string) => void;
@@ -381,7 +407,9 @@ const BiltyDocument: React.FC<BiltyDocumentProps> = ({
     onSelectPacking,
     onSelectDelivery,
     suggestions,
+    letterhead,
 }) => {
+    const head = letterhead ?? DEFAULT_LETTERHEAD;
     const editable = Boolean(onChange);
     const staticRender = !editable;
     const gstPaidByOptions = ["Consignor", "Consignee", "Transporter"] as const;
@@ -421,31 +449,31 @@ const BiltyDocument: React.FC<BiltyDocumentProps> = ({
                 className="absolute w-full text-center font-extrabold leading-none text-red-800"
                 style={{ top: pct(0.018), fontSize: "clamp(22px, 2.4cqw, 38px)" }}
             >
-                AHM TRANSPORT SERVICE
+                {head.companyName}
             </div>
             <div
                 className="absolute w-full px-[5%] text-center text-black"
                 style={{ top: pct(0.058), fontSize: "clamp(11px, 1.3cqw, 18px)" }}
             >
-                Rampur-Bilaspur Road, Vill. &amp; Post Bhot - 244901 (Uttar Pradesh)
+                {head.address}
             </div>
             <div
                 className="absolute w-full px-[5%] text-center font-semibold text-black"
                 style={{ top: pct(0.081), fontSize: "clamp(10px, 1.3cqw, 18px)" }}
             >
-                M.: 9411996304, 8077931418, 9690953645
+                M.: {head.phoneNumbers}
             </div>
             <div
                 className="absolute w-full px-[5%] text-center leading-tight text-black"
                 style={{ top: pct(0.104), fontSize: "clamp(8px, 1.2cqw, 16px)" }}
             >
-                GSTIN: 09CPGPS1323P1ZD &nbsp;|&nbsp; PAN No: CPGPS1323P &nbsp;|&nbsp; Email: ahmtptservice@gmail.com
+                GSTIN: {head.gstin} &nbsp;|&nbsp; PAN No: {head.pan} &nbsp;|&nbsp; Email: {head.email}
             </div>
             <div
                 className="absolute w-full px-[5%] text-center leading-tight text-black"
                 style={{ top: pct(0.127), fontSize: "clamp(8px, 1.2cqw, 16px)" }}
             >
-                A/c No: 918020094902004 &nbsp;|&nbsp; I.F.S. Code: UTIB0000795 &nbsp;|&nbsp; Branch: Axis Bank, Rampur
+                A/c No: {head.bankAccountNo} &nbsp;|&nbsp; I.F.S. Code: {head.bankIfsc} &nbsp;|&nbsp; Branch: {head.bankBranch}
             </div>
             <div className="absolute left-[5%] w-[90%] border-b border-black" style={{ top: pct(0.103 + HEADER_SHIFT) }} />
 

@@ -1,0 +1,252 @@
+import React, { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import Navbar from "../components/Navbar";
+import { createTenant, listTenants, type Tenant } from "../api/tenantsApi";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
+import { getApiErrorMessage } from "../utils/apiError";
+
+const emptyLetterhead = {
+  companyName: "",
+  address: "",
+  phoneNumbers: "",
+  gstin: "",
+  pan: "",
+  email: "",
+  bankAccountNo: "",
+  bankIfsc: "",
+  bankBranch: "",
+};
+
+/** Platform-owner only: create a new tenant (sold-to transporter) with
+ *  their own letterhead, and see every tenant's invite link and
+ *  subscription status. */
+const TenantsPage: React.FC = () => {
+  const { user } = useAuth();
+  const { showSuccess, showError } = useToast();
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState("1000");
+  const [letterhead, setLetterhead] = useState(emptyLetterhead);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await listTenants();
+      setTenants(response.data);
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to load tenants"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      const response = await createTenant({
+        name,
+        slug,
+        monthlyFee: monthlyFee ? Number(monthlyFee) : undefined,
+        letterhead,
+      });
+      showSuccess(`Tenant created. Invite link: ${response.data.inviteUrl}`);
+      setShowForm(false);
+      setName("");
+      setSlug("");
+      setMonthlyFee("1000");
+      setLetterhead(emptyLetterhead);
+      await load();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to create tenant"));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showSuccess("Invite link copied");
+    } catch {
+      showError("Could not copy — copy it manually");
+    }
+  };
+
+  // Only the platform owner (not a sold-to tenant's own superadmin) manages
+  // tenants — the surest signal available client-side is that a tenant
+  // user always carries a `tenantLetterhead`, the platform owner never does.
+  if (user?.tenantLetterhead) {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Navbar />
+      <main className="mx-auto max-w-5xl px-4 py-10">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Tenants</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Transport companies using Apnibilty under their own branding.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowForm((v) => !v)}
+            className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          >
+            {showForm ? "Cancel" : "New tenant"}
+          </button>
+        </div>
+
+        {showForm ? (
+          <form onSubmit={handleCreate} className="card mt-6 space-y-4 p-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Tenant name</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Slug (bilty number prefix)
+                </label>
+                <input
+                  required
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value.toUpperCase())}
+                  placeholder="e.g. RAJ"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Monthly fee (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={monthlyFee}
+                  onChange={(e) => setMonthlyFee(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <h3 className="pt-2 text-sm font-semibold text-slate-900">
+              Letterhead (printed on this tenant's bilties)
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ["companyName", "Company name"],
+                  ["address", "Address"],
+                  ["phoneNumbers", "Phone number(s)"],
+                  ["gstin", "GSTIN"],
+                  ["pan", "PAN"],
+                  ["email", "Email"],
+                  ["bankAccountNo", "Bank A/c No."],
+                  ["bankIfsc", "Bank IFSC"],
+                  ["bankBranch", "Bank branch"],
+                ] as const
+              ).map(([field, label]) => (
+                <div key={field}>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+                  <input
+                    required
+                    value={letterhead[field]}
+                    onChange={(e) => setLetterhead((prev) => ({ ...prev, [field]: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+            >
+              {isSaving ? "Creating..." : "Create tenant"}
+            </button>
+          </form>
+        ) : null}
+
+        <div className="card mt-6 overflow-x-auto p-0">
+          {loading ? (
+            <p className="p-6 text-sm text-slate-500">Loading...</p>
+          ) : tenants.length === 0 ? (
+            <p className="p-6 text-sm text-slate-500">No tenants yet.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Slug</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Fee</th>
+                  <th className="px-4 py-3">Invite link</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tenants.map((t) => (
+                  <tr key={t.id} className="border-b border-slate-100">
+                    <td className="px-4 py-3 font-medium text-slate-900">{t.name}</td>
+                    <td className="px-4 py-3">{t.slug}</td>
+                    <td className="px-4 py-3">
+                      {t.locked ? (
+                        <span className="rounded-pill bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                          Locked
+                        </span>
+                      ) : !t.inviteUsed ? (
+                        <span className="rounded-pill bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                          Awaiting signup
+                        </span>
+                      ) : (
+                        <span className="rounded-pill bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700">
+                          Active
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">₹{t.monthlyFee}</td>
+                    <td className="px-4 py-3">
+                      {t.inviteUsed ? (
+                        <span className="text-slate-400">Used</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => copyLink(t.inviteUrl)}
+                          className="text-brand-600 underline"
+                        >
+                          Copy link
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default TenantsPage;

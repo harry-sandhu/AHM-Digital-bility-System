@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import BiltyList from "../components/BiltyList";
@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
 import { clearBiltyDraft, readBiltyDraft } from "../utils/biltyDraft";
 import { hasActiveBiltyAccess } from "../utils/biltyAccess";
+import { getSubscriptionStatus, type Tenant } from "../api/tenantsApi";
 
 const HomePage: React.FC = () => {
   const { user } = useAuth();
@@ -21,6 +22,16 @@ const HomePage: React.FC = () => {
   // reopen a finished, locked bilty, so offer a fresh one instead.
   const draft = readBiltyDraft(user?.id);
   const lastBiltyDone = Boolean(draft?.hasSavedBilty && draft?.printedAt);
+
+  const [subscription, setSubscription] = useState<Tenant | null>(null);
+  useEffect(() => {
+    if (!user?.tenantLetterhead) return;
+    getSubscriptionStatus()
+      .then((res) => setSubscription(res.data))
+      .catch(() => {
+        /* best-effort banner; absence just leaves the card out */
+      });
+  }, [user?.tenantLetterhead]);
 
   const handleStartBiltyFlow = () => {
     if (hasActivePayment && lastBiltyDone) {
@@ -71,6 +82,25 @@ const HomePage: React.FC = () => {
           : "You don't need to pay for bilty access."
         : "Payment is required before bilty number generation.",
     },
+    ...(user?.tenantLetterhead && subscription
+      ? [
+          {
+            title: "Subscription",
+            value: subscription.locked
+              ? "Locked"
+              : subscription.subscriptionPaidUntil
+                ? "Active"
+                : "Trial",
+            description: subscription.locked
+              ? "Payment is overdue — visit the subscription page to pay."
+              : subscription.subscriptionPaidUntil
+                ? `Paid through ${new Date(subscription.subscriptionPaidUntil).toLocaleDateString()}.`
+                : subscription.trialEndsAt
+                  ? `Free trial until ${new Date(subscription.trialEndsAt).toLocaleDateString()}.`
+                  : "Free trial active.",
+          },
+        ]
+      : []),
   ];
 
   return (

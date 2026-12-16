@@ -8,12 +8,17 @@ import type { AuthUser } from "../types/auth";
  * regular admin is exempt only when a superadmin has explicitly marked
  * them so. Everyone else needs an unexpired paid window.
  */
-export const hasActiveBiltyAccess = (user: Pick<AuthUser, "role" | "paymentExempt" | "biltyAccessExpiresAt"> | null | undefined) => {
+export const hasActiveBiltyAccess = (
+  user: Pick<AuthUser, "role" | "paymentExempt" | "biltyAccessExpiresAt" | "tenantLetterhead"> | null | undefined
+) => {
   if (!user) {
     return false;
   }
 
-  if (user.role === "superadmin" || user.paymentExempt) {
+  // Sold-to tenants (any role) never have the per-bilty payment feature at
+  // all — they pay a platform subscription instead. `tenantLetterhead` is
+  // only ever set for a tenant's own users.
+  if (user.role === "superadmin" || user.paymentExempt || user.tenantLetterhead) {
     return true;
   }
 

@@ -21,4 +21,7 @@ pub struct DeletedNumber {
     pub deleted_by_name: String,
     #[serde(rename = "deletedAt")]
     pub deleted_at: BsonDateTime,
+    /// `None` = the platform's own (AHM) tenant. See models::tenant.
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }

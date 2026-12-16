@@ -22,6 +22,9 @@ import SuperadminDashboardPage from "./Pages/SuperadminDashboardPage";
 import BiltyEditPage from "./Pages/BiltyEditPage";
 import SuggestionsPage from "./Pages/SuggestionsPage";
 import RaastaCheckPage from "./Pages/RaastaCheckPage";
+import TenantInvitePage from "./Pages/TenantInvitePage";
+import TenantsPage from "./Pages/TenantsPage";
+import SubscriptionLockedPage from "./Pages/SubscriptionLockedPage";
 import LoadingScreen from "./components/LoadingScreen";
 
 const ProtectedRoute: React.FC<{
@@ -51,6 +54,23 @@ const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/raasta-check" element={<RaastaCheckPage />} />
+      <Route path="/tenant-invite/:token" element={<TenantInvitePage />} />
+      <Route
+        path="/subscription-locked"
+        element={
+          <ProtectedRoute>
+            <SubscriptionLockedPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/superadmin/tenants"
+        element={
+          <ProtectedRoute allowedRoles={["superadmin"]}>
+            <TenantsPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/login"
         element={!token ? <LoginPage /> : <Navigate to="/" replace />}

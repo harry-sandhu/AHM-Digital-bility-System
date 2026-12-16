@@ -96,10 +96,12 @@ pub async fn login(
         ));
     }
 
-    // Login is paused for everyone except the super admin until OTP
-    // verification and payment are wired up; same ordering rationale as the
-    // is_active check above.
-    if user.role != Role::Superadmin {
+    // Login is paused for the platform's own (AHM) non-superadmin accounts
+    // until OTP verification and payment are wired up there; same ordering
+    // rationale as the is_active check above. This does not apply to a
+    // tenant's own users (any role) — a sold-to transporter's admins/users
+    // are a separate, already-working product, not gated on AHM's OTP work.
+    if user.role != Role::Superadmin && user.tenant_id.is_none() {
         return Err(AppError::new(
             StatusCode::FORBIDDEN,
             "Login is temporarily paused while we add phone verification and payments. Please check back soon.",
@@ -109,16 +111,43 @@ pub async fn login(
     let token = sign_token(&user.id.to_hex(), &state.jwt_secret)
         .map_err(|_| AppError::internal("Login failed"))?;
 
+    let mut public_user = sanitize_user(&user);
+    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+
     Ok(Json(json!({
         "token": token,
-        "user": sanitize_user(&user),
+        "user": public_user,
     })))
+}
+
+/// Looks up the tenant's letterhead for `/auth/login` and `/auth/me` — not
+/// derivable from `UserRecord`/`User` alone (they only carry `tenantId`).
+/// `None` for the platform's own (AHM) users, who keep the hardcoded
+/// letterhead baked into BiltyDocument on the frontend.
+pub(crate) async fn fetch_tenant_letterhead(
+    state: &AppState,
+    tenant_id: Option<mongodb::bson::oid::ObjectId>,
+) -> Option<crate::models::tenant::TenantLetterhead> {
+    let tenant_id = tenant_id?;
+    state
+        .db
+        .collection::<crate::models::tenant::Tenant>("tenants")
+        .find_one(doc! { "_id": tenant_id })
+        .await
+        .ok()
+        .flatten()
+        .map(|tenant| tenant.letterhead)
 }
 
 /// Mirrors authController.ts's `getCurrentUser`. The 401 "Authentication
 /// required" branch is unreachable here in practice since the `UserRecord`
 /// extractor already rejects the request before this handler runs — kept
 /// implicit rather than ported as dead code.
-pub async fn get_current_user(user: UserRecord) -> impl IntoResponse {
-    Json(json!({ "user": sanitize_user(&user) }))
+pub async fn get_current_user(
+    State(state): State<Arc<AppState>>,
+    user: UserRecord,
+) -> impl IntoResponse {
+    let mut public_user = sanitize_user(&user);
+    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+    Json(json!({ "user": public_user }))
 }

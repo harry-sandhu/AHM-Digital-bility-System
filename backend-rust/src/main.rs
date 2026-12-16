@@ -93,6 +93,8 @@ async fn main() -> anyhow::Result<()> {
         ocr_pool,
         pdfium,
         ocr_service,
+        frontend_url: config.frontend_url.clone(),
+        cashfree: config.cashfree.clone(),
     });
 
     let cors = build_cors_layer(&config.allowed_origins);
@@ -108,6 +110,11 @@ async fn main() -> anyhow::Result<()> {
         .nest("/api/bilty", routes::bilty::router())
         .nest("/api/contacts", routes::contacts::router())
         .nest("/api/groups", routes::groups::router())
+        .nest("/api/tenants", routes::tenants::router())
+        .route(
+            "/api/payments/cashfree/webhook",
+            axum::routing::post(handlers::tenants::cashfree_webhook),
+        )
         .with_state(state)
         // `cors` sets Access-Control-* headers for allowed requests;
         // `origin_guard` wraps it and rejects disallowed-but-present

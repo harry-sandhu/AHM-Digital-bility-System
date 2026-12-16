@@ -51,6 +51,9 @@ pub struct Contact {
     pub group_id: Option<ObjectId>,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
+    /// `None` = the platform's own (AHM) tenant. See models::tenant.
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }
 
 #[derive(Debug, Serialize)]

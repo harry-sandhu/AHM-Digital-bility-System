@@ -88,6 +88,14 @@ const Navbar: React.FC = () => {
               </button>
             </>
           )}
+          {user?.role === "superadmin" && !user.tenantLetterhead && (
+            <button
+              onClick={() => navigate("/superadmin/tenants")}
+              className="rounded-full border border-accent-200 bg-accent-50 px-4 py-2 text-sm font-medium text-accent-700 transition hover:bg-accent-100"
+            >
+              Tenants
+            </button>
+          )}
           <button
             onClick={handleLogout}
             className="rounded-full border border-danger-100 bg-danger-50 px-4 py-2 text-sm font-medium text-danger-700 transition hover:bg-danger-100"
