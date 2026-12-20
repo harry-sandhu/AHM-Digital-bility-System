@@ -10,7 +10,7 @@ type AuthShellProps = {
 const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, children }) => {
   return (
     <div className="page-shell px-4 py-8">
-      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden rounded-card border border-slate-200/80 bg-white shadow-panel-lg lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden rounded-card border border-brand-100/70 bg-white shadow-panel-lg lg:grid-cols-[1.05fr_0.95fr]">
         <div className="relative hidden overflow-hidden bg-brand-900 p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(245,114,15,0.25),transparent_40%)]" />
           <div className="relative z-10">

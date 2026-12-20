@@ -79,15 +79,15 @@ impl IntegerJsonValue for Value {
 /// (used when updating that same range).
 async fn find_overlap(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     range_start: i64,
     range_end: i64,
     exclude_id: Option<ObjectId>,
 ) -> mongodb::error::Result<bool> {
-    let mut filter = doc! {
-        "isActive": true,
-        "rangeStart": { "$lte": range_end },
-        "rangeEnd": { "$gte": range_start },
-    };
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    filter.insert("isActive", true);
+    filter.insert("rangeStart", doc! { "$lte": range_end });
+    filter.insert("rangeEnd", doc! { "$gte": range_start });
     if let Some(id) = exclude_id {
         filter.insert("_id", doc! { "$ne": id });
     }
@@ -99,25 +99,27 @@ async fn find_overlap(
         .is_some())
 }
 
-async fn user_exists(db: &Database, user_id: ObjectId) -> mongodb::error::Result<bool> {
+async fn user_exists(db: &Database, tenant_id: Option<ObjectId>, user_id: ObjectId) -> mongodb::error::Result<bool> {
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    filter.insert("_id", user_id);
     Ok(db
         .collection::<Document>("users")
-        .find_one(doc! { "_id": user_id })
+        .find_one(filter)
         .await?
         .is_some())
 }
 
 async fn has_active_non_exhausted_personal_range(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     user_id: ObjectId,
     exclude_id: Option<ObjectId>,
 ) -> mongodb::error::Result<bool> {
-    let mut filter = doc! {
-        "scope": "personal",
-        "userId": user_id,
-        "isActive": true,
-        "isExhausted": false,
-    };
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    filter.insert("scope", "personal");
+    filter.insert("userId", user_id);
+    filter.insert("isActive", true);
+    filter.insert("isExhausted", false);
     if let Some(id) = exclude_id {
         filter.insert("_id", doc! { "$ne": id });
     }
@@ -227,16 +229,16 @@ pub async fn create_range(
     if scope == NumberRangeScope::Personal {
         let user_id = user_id.unwrap();
 
-        if !user_exists(&state.db, user_id).await? {
+        if !user_exists(&state.db, current_user.tenant_id, user_id).await? {
             return Err(bad_request("Assigned user was not found"));
         }
 
-        if has_active_non_exhausted_personal_range(&state.db, user_id, None).await? {
+        if has_active_non_exhausted_personal_range(&state.db, current_user.tenant_id, user_id, None).await? {
             return Err(bad_request("This user already has an active personal range"));
         }
     }
 
-    if find_overlap(&state.db, range_start, range_end, None).await? {
+    if find_overlap(&state.db, current_user.tenant_id, range_start, range_end, None).await? {
         return Err(bad_request("The range overlaps an active range"));
     }
 
@@ -266,6 +268,7 @@ pub async fn create_range(
         is_active: true,
         created_by: current_user.id,
         created_at: Some(mongodb::bson::DateTime::now()),
+        tenant_id: current_user.tenant_id,
     };
 
     state
@@ -289,7 +292,7 @@ pub async fn list_ranges(
     let cursor = state
         .db
         .collection::<NumberRange>("numberranges")
-        .find(doc! {})
+        .find(crate::utils::tenant::tenant_filter(current_user.tenant_id))
         .sort(doc! { "createdAt": 1 })
         .await?;
 
@@ -325,8 +328,10 @@ pub async fn update_range(
         ObjectId::parse_str(&id).map_err(|_| AppError::internal("Failed to update number range"))?;
 
     let collection = state.db.collection::<NumberRange>("numberranges");
+    let mut owned_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    owned_filter.insert("_id", object_id);
     let mut range = collection
-        .find_one(doc! { "_id": object_id })
+        .find_one(owned_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Number range not found"))?;
 
@@ -361,12 +366,12 @@ pub async fn update_range(
         let next_user_id = next_user_id
             .ok_or_else(|| bad_request("A valid user is required for a personal range"))?;
 
-        if !user_exists(&state.db, next_user_id).await? {
+        if !user_exists(&state.db, current_user.tenant_id, next_user_id).await? {
             return Err(bad_request("Assigned user was not found"));
         }
 
         let existing_personal =
-            has_active_non_exhausted_personal_range(&state.db, next_user_id, Some(range.id)).await?;
+            has_active_non_exhausted_personal_range(&state.db, current_user.tenant_id, next_user_id, Some(range.id)).await?;
 
         // `targetIsActive = isActive === undefined ? range.isActive : isActive`
         // — by this point `range.isActive` has *already* been mutated above
@@ -392,7 +397,7 @@ pub async fn update_range(
             return Err(bad_request("Range end can only be extended upward"));
         }
 
-        if find_overlap(&state.db, range.range_start, new_range_end, Some(range.id)).await? {
+        if find_overlap(&state.db, current_user.tenant_id, range.range_start, new_range_end, Some(range.id)).await? {
             return Err(bad_request("The range overlaps an active range"));
         }
 
@@ -408,7 +413,7 @@ pub async fn update_range(
     // not an old-vs-new comparison. See the landmines note in the plan.
     let request_set_active_true = body.is_active.as_ref().and_then(Value::as_bool) == Some(true);
     if request_set_active_true {
-        if find_overlap(&state.db, range.range_start, range.range_end, Some(range.id)).await? {
+        if find_overlap(&state.db, current_user.tenant_id, range.range_start, range.range_end, Some(range.id)).await? {
             return Err(bad_request("The range overlaps an active range"));
         }
     }
@@ -436,8 +441,10 @@ pub async fn delete_range(
         ObjectId::parse_str(&id).map_err(|_| AppError::internal("Failed to delete number range"))?;
 
     let collection = state.db.collection::<NumberRange>("numberranges");
+    let mut owned_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    owned_filter.insert("_id", object_id);
     let range = collection
-        .find_one(doc! { "_id": object_id })
+        .find_one(owned_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Number range not found"))?;
 

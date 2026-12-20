@@ -35,7 +35,7 @@ pub async fn get_all_users(
     let cursor = state
         .db
         .collection::<UserRecord>("users")
-        .find(doc! {})
+        .find(crate::utils::tenant::tenant_filter(current_user.tenant_id))
         .projection(doc! { "password": 0 })
         .sort(doc! { "createdAt": -1, "name": 1 })
         .await?;
@@ -108,6 +108,10 @@ pub async fn create_admin(
             "isActive": true,
             "biltyAccessAmount": 0,
             "createdAt": mongodb::bson::DateTime::now(),
+            "tenantId": match current_user.tenant_id {
+                Some(id) => mongodb::bson::Bson::ObjectId(id),
+                None => mongodb::bson::Bson::Null,
+            },
         })
         .await
         .map_err(|_| AppError::internal("Failed to create admin"))?;
@@ -150,8 +154,10 @@ pub async fn set_payment_exempt(
         ObjectId::parse_str(&id).map_err(|_| bad_request("Invalid user id"))?;
 
     let users = state.db.collection::<UserRecord>("users");
+    let mut target_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    target_filter.insert("_id", object_id);
     let target = users
-        .find_one(doc! { "_id": object_id })
+        .find_one(target_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
 
@@ -187,8 +193,10 @@ pub async fn disable_user(
         ObjectId::parse_str(&id).map_err(|_| AppError::internal("Failed to disable user"))?;
 
     let users = state.db.collection::<UserRecord>("users");
+    let mut target_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    target_filter.insert("_id", object_id);
     let target = users
-        .find_one(doc! { "_id": object_id })
+        .find_one(target_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
 

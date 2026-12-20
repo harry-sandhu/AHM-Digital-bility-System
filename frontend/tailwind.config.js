@@ -42,6 +42,12 @@ module.exports = {
           600: "#17824c",
           700: "#13663c",
         },
+        paper: {
+          50: "#fdfbf5",
+          100: "#f6efdb",
+          200: "#ead9ad",
+          300: "#d9c080",
+        },
       },
       fontFamily: {
         display: ["\"Oswald\"", "sans-serif"],

@@ -72,13 +72,14 @@ pub async fn auto_save_contact(
     address: &str,
     gstin: Option<&str>,
 ) -> mongodb::error::Result<()> {
-    auto_save_scoped(db, user.id, user.group_id, kind, address, gstin).await
+    auto_save_scoped(db, user.id, user.group_id, user.tenant_id, kind, address, gstin).await
 }
 
 pub async fn auto_save_scoped(
     db: &Database,
     user_id: ObjectId,
     group_id: Option<ObjectId>,
+    tenant_id: Option<ObjectId>,
     kind: ContactKind,
     address: &str,
     gstin: Option<&str>,
@@ -129,6 +130,7 @@ pub async fn auto_save_scoped(
         user_id: if group_id.is_none() { Some(user_id) } else { None },
         group_id,
         created_at: Some(mongodb::bson::DateTime::now()),
+        tenant_id,
     };
 
     collection.insert_one(contact).await?;
@@ -155,6 +157,17 @@ pub async fn backfill_from_bilties(db: &Database) -> anyhow::Result<()> {
         .filter_map(|u| Some((u.get_object_id("_id").ok()?, u.get_object_id("groupId").ok())))
         .collect();
 
+    let tenant_by_user: HashMap<ObjectId, Option<ObjectId>> = db
+        .collection::<Document>("users")
+        .find(doc! {})
+        .projection(doc! { "tenantId": 1 })
+        .await?
+        .try_collect::<Vec<Document>>()
+        .await?
+        .into_iter()
+        .filter_map(|u| Some((u.get_object_id("_id").ok()?, u.get_object_id("tenantId").ok())))
+        .collect();
+
     let bilties: Vec<Document> = db
         .collection::<Document>("bilties")
         .find(doc! {})
@@ -170,6 +183,7 @@ pub async fn backfill_from_bilties(db: &Database) -> anyhow::Result<()> {
             continue;
         };
         let group_id = group_by_user.get(&owner).copied().flatten();
+        let tenant_id = tenant_by_user.get(&owner).copied().flatten();
 
         let entries = [
             (ContactKind::Consignor, "consignorAddress", Some("consignorGstin")),
@@ -180,7 +194,7 @@ pub async fn backfill_from_bilties(db: &Database) -> anyhow::Result<()> {
         for (kind, field, gstin_field) in entries {
             if let Ok(value) = form.get_str(field) {
                 let gstin = gstin_field.and_then(|f| form.get_str(f).ok());
-                auto_save_scoped(db, owner, group_id, kind, value, gstin).await?;
+                auto_save_scoped(db, owner, group_id, tenant_id, kind, value, gstin).await?;
                 added += 1;
             }
         }
@@ -208,7 +222,7 @@ pub async fn list_all_contacts(
 ) -> Result<impl IntoResponse, AppError> {
     require_role(&current_user, &[Role::Superadmin])?;
 
-    let mut filter = doc! {};
+    let mut filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
     if let Some(raw) = query.kind.as_deref().filter(|k| !k.is_empty()) {
         let kind = parse_kind(raw).ok_or_else(|| AppError::new(StatusCode::BAD_REQUEST, "Unknown kind"))?;
         filter.insert("kind", kind_str(kind));
@@ -327,8 +341,10 @@ pub async fn update_contact(
     let object_id = ObjectId::parse_str(&id).map_err(|_| AppError::new(StatusCode::BAD_REQUEST, "Invalid id"))?;
 
     let collection = state.db.collection::<Contact>("contacts");
+    let mut owned_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    owned_filter.insert("_id", object_id);
     let existing = collection
-        .find_one(doc! { "_id": object_id })
+        .find_one(owned_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Suggestion not found"))?;
 
@@ -402,10 +418,12 @@ pub async fn delete_contact(
     require_role(&current_user, &[Role::Superadmin])?;
     let object_id = ObjectId::parse_str(&id).map_err(|_| AppError::new(StatusCode::BAD_REQUEST, "Invalid id"))?;
 
+    let mut filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    filter.insert("_id", object_id);
     let result = state
         .db
         .collection::<Contact>("contacts")
-        .delete_one(doc! { "_id": object_id })
+        .delete_one(filter)
         .await?;
     if result.deleted_count == 0 {
         return Err(AppError::new(StatusCode::NOT_FOUND, "Suggestion not found"));

@@ -8,6 +8,8 @@ export type StoredBiltyDraft = {
   savedSnapshot?: string;
   updatedAt: string;
   expiresAt?: string;
+  /** Set once this bilty has been printed — lets Home offer a fresh bilty instead of reopening this one. */
+  printedAt?: string | null;
 };
 
 export const getBiltyDraftStorageKey = (userId?: string) =>

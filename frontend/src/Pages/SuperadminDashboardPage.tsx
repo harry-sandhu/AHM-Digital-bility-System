@@ -251,6 +251,14 @@ const SuperadminDashboardPage: React.FC = () => {
             <h2 className="text-2xl font-bold text-slate-900">
               {editingRangeId ? "Edit number range" : "Create number range"}
             </h2>
+            {editingRangeId ? (
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Label and range end can be changed here. Scope and range start are locked for good —
+                changing them could create duplicate consignment numbers for bilties already issued.
+                Made a mistake in the start number or scope? Deactivate this range below, then create a
+                new one with the correct values.
+              </p>
+            ) : null}
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <input className="input" placeholder="Label (optional)" value={label} onChange={(event) => setLabel(event.target.value)} />
               <div>

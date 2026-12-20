@@ -5,7 +5,7 @@ use crate::{
     utils::token::verify_token,
 };
 use axum::{
-    extract::FromRequestParts,
+    extract::{FromRequestParts, OriginalUri},
     http::{request::Parts, StatusCode},
 };
 use mongodb::bson::{doc, oid::ObjectId};
@@ -51,6 +51,39 @@ impl FromRequestParts<Arc<AppState>> for UserRecord {
                 StatusCode::FORBIDDEN,
                 "Your account has been disabled",
             ));
+        }
+
+        // Whole-tenant lockout: once a sold-to tenant's trial has ended with
+        // no payment covering "now", every user under it (any role) is
+        // blocked except for the handful of routes needed to see/pay the
+        // subscription itself. Zero extra lookup for the platform's own
+        // (AHM) users, whose `tenant_id` is always `None`.
+        if let Some(tenant_id) = user.tenant_id {
+            // `parts.uri` has the matched nest prefix stripped by this
+            // point (e.g. "/me", not "/api/auth/me") — `OriginalUri` keeps
+            // the full incoming path regardless of nesting depth.
+            let path = OriginalUri::from_request_parts(parts, state)
+                .await
+                .map(|OriginalUri(uri)| uri.path().to_string())
+                .unwrap_or_default();
+            let allowed = path == "/api/auth/me" || path.starts_with("/api/tenants/subscription");
+            if !allowed {
+                let tenant = state
+                    .db
+                    .collection::<crate::models::tenant::Tenant>("tenants")
+                    .find_one(doc! { "_id": tenant_id })
+                    .await
+                    .map_err(|_| AppError::internal("Failed to check subscription status"))?;
+                if let Some(tenant) = tenant {
+                    if tenant.is_locked(mongodb::bson::DateTime::now()) {
+                        return Err(AppError::with_code(
+                            StatusCode::PAYMENT_REQUIRED,
+                            "Subscription payment required to continue using Apnibilty",
+                            "TENANT_SUBSCRIPTION_LOCKED",
+                        ));
+                    }
+                }
+            }
         }
 
         Ok(user)

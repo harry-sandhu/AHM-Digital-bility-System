@@ -46,10 +46,16 @@ pub async fn ensure_indexes(db: &Database) -> mongodb::error::Result<()> {
         )
         .await?;
 
+    // Compound, not just `consignmentNo` alone — two different tenants are
+    // free to issue the same consignment number, since each tenant's
+    // numbering is independent (see utils::number_allocation). `tenantId`
+    // is absent on every pre-existing (AHM) document, which still
+    // participates correctly: Mongo indexes missing fields the same as an
+    // explicit null.
     db.collection::<mongodb::bson::Document>("bilties")
         .create_index(
             IndexModel::builder()
-                .keys(doc! { "consignmentNo": 1 })
+                .keys(doc! { "tenantId": 1, "consignmentNo": 1 })
                 .options(sparse_unique())
                 .build(),
         )
@@ -92,10 +98,34 @@ pub async fn ensure_indexes(db: &Database) -> mongodb::error::Result<()> {
         )
         .await?;
 
+    // Compound with `tenantId` so two different tenants can both have a
+    // group named e.g. "Delhi branch". Note: on a deployment that already
+    // has the old plain `{name: 1}` unique index from before multi-tenancy,
+    // that index is left in place here (no drop) and still enforces
+    // cross-tenant uniqueness until someone manually drops it — stricter
+    // than necessary, but not a correctness bug.
     db.collection::<mongodb::bson::Document>("groups")
         .create_index(
             IndexModel::builder()
-                .keys(doc! { "name": 1 })
+                .keys(doc! { "tenantId": 1, "name": 1 })
+                .options(unique())
+                .build(),
+        )
+        .await?;
+
+    db.collection::<mongodb::bson::Document>("tenants")
+        .create_index(
+            IndexModel::builder()
+                .keys(doc! { "slug": 1 })
+                .options(unique())
+                .build(),
+        )
+        .await?;
+
+    db.collection::<mongodb::bson::Document>("tenants")
+        .create_index(
+            IndexModel::builder()
+                .keys(doc! { "inviteToken": 1 })
                 .options(unique())
                 .build(),
         )

@@ -8,7 +8,7 @@ use crate::{
     },
 };
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
-use mongodb::bson::{doc, oid::ObjectId};
+use mongodb::bson::doc;
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -33,76 +33,18 @@ fn bad_request(message: &str) -> AppError {
 /// Mirrors backend/src/routes/authRoutes.ts's express-validator chain (run
 /// first, in this exact field order) followed by
 /// backend/src/controllers/authController.ts's `register` (run second).
+/// Self-service signup is paused until OTP verification and payment are
+/// wired up here; only the super admin can create accounts for now (via the
+/// Create Admin flow). `state` and `body` are unused while the handler is a
+/// stub, so the route still typechecks the moment the gate is lifted.
+#[allow(unused_variables)]
 pub async fn register(
     State(state): State<Arc<AppState>>,
     Json(body): Json<RegisterRequest>,
-) -> Result<impl IntoResponse, AppError> {
-    let raw_name = body.name.unwrap_or_default();
-    let raw_phone = body.phone.unwrap_or_default();
-    let raw_password = body.password.unwrap_or_default();
-
-    if raw_name.trim().is_empty() {
-        return Err(bad_request("Name is required"));
-    }
-    if raw_phone.trim().is_empty() {
-        return Err(bad_request("Phone is required"));
-    }
-    if raw_password.len() < 6 {
-        return Err(bad_request("Password must be at least 6 characters"));
-    }
-
-    let trimmed_name = raw_name.trim().to_string();
-    let normalized_phone = normalize_phone(&raw_phone);
-
-    if trimmed_name.is_empty() || normalized_phone.is_empty() || raw_password.is_empty() {
-        return Err(bad_request("Name, phone and password are required"));
-    }
-
-    if !is_phone_length_valid(&normalized_phone) {
-        return Err(bad_request("Phone number must contain 10 to 15 digits"));
-    }
-
-    let users = state.db.collection::<User>("users");
-
-    let existing = users
-        .find_one(doc! { "phone": &normalized_phone })
-        .await?;
-    if existing.is_some() {
-        return Err(bad_request("Phone already exists"));
-    }
-
-    let hashed_password = bcrypt::hash(&raw_password, 10)
-        .map_err(|_| AppError::internal("Registration failed"))?;
-
-    let user = User {
-        id: ObjectId::new(),
-        name: trimmed_name,
-        phone: normalized_phone,
-        password: hashed_password,
-        role: Role::User,
-        is_active: true,
-        bilty_access_paid_at: None,
-        bilty_access_expires_at: None,
-        bilty_access_amount: Some(0.0),
-        bilty_access_freight_amount: None,
-        credit_balance: None,
-        group_id: None,
-        payment_exempt: false,
-        payment_exempt_visible: true,
-        created_at: Some(mongodb::bson::DateTime::now()),
-    };
-
-    users
-        .insert_one(&user)
-        .await
-        .map_err(|_| AppError::internal("Registration failed"))?;
-
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({
-            "message": "User registered successfully",
-            "user": sanitize_user(&user),
-        })),
+) -> Result<Json<serde_json::Value>, AppError> {
+    Err(AppError::new(
+        StatusCode::FORBIDDEN,
+        "Signups are temporarily paused while we add phone verification and payments. Please check back soon.",
     ))
 }
 
@@ -154,19 +96,58 @@ pub async fn login(
         ));
     }
 
+    // Login is paused for the platform's own (AHM) non-superadmin accounts
+    // until OTP verification and payment are wired up there; same ordering
+    // rationale as the is_active check above. This does not apply to a
+    // tenant's own users (any role) — a sold-to transporter's admins/users
+    // are a separate, already-working product, not gated on AHM's OTP work.
+    if user.role != Role::Superadmin && user.tenant_id.is_none() {
+        return Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            "Login is temporarily paused while we add phone verification and payments. Please check back soon.",
+        ));
+    }
+
     let token = sign_token(&user.id.to_hex(), &state.jwt_secret)
         .map_err(|_| AppError::internal("Login failed"))?;
 
+    let mut public_user = sanitize_user(&user);
+    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+
     Ok(Json(json!({
         "token": token,
-        "user": sanitize_user(&user),
+        "user": public_user,
     })))
+}
+
+/// Looks up the tenant's letterhead for `/auth/login` and `/auth/me` — not
+/// derivable from `UserRecord`/`User` alone (they only carry `tenantId`).
+/// `None` for the platform's own (AHM) users, who keep the hardcoded
+/// letterhead baked into BiltyDocument on the frontend.
+pub(crate) async fn fetch_tenant_letterhead(
+    state: &AppState,
+    tenant_id: Option<mongodb::bson::oid::ObjectId>,
+) -> Option<crate::models::tenant::TenantLetterhead> {
+    let tenant_id = tenant_id?;
+    state
+        .db
+        .collection::<crate::models::tenant::Tenant>("tenants")
+        .find_one(doc! { "_id": tenant_id })
+        .await
+        .ok()
+        .flatten()
+        .map(|tenant| tenant.letterhead)
 }
 
 /// Mirrors authController.ts's `getCurrentUser`. The 401 "Authentication
 /// required" branch is unreachable here in practice since the `UserRecord`
 /// extractor already rejects the request before this handler runs — kept
 /// implicit rather than ported as dead code.
-pub async fn get_current_user(user: UserRecord) -> impl IntoResponse {
-    Json(json!({ "user": sanitize_user(&user) }))
+pub async fn get_current_user(
+    State(state): State<Arc<AppState>>,
+    user: UserRecord,
+) -> impl IntoResponse {
+    let mut public_user = sanitize_user(&user);
+    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+    Json(json!({ "user": public_user }))
 }

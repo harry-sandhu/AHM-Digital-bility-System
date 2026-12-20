@@ -27,18 +27,26 @@ impl From<mongodb::error::Error> for AllocationError {
 /// the two groups.
 async fn find_available_ranges(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     user_id: ObjectId,
 ) -> mongodb::error::Result<Vec<NumberRange>> {
+    let mut personal_filter = crate::utils::tenant::tenant_filter(tenant_id);
+    personal_filter.insert("scope", "personal");
+    personal_filter.insert("userId", user_id);
+    personal_filter.insert("isActive", true);
     let personal_cursor = db
         .collection::<NumberRange>("numberranges")
-        .find(doc! { "scope": "personal", "userId": user_id, "isActive": true })
+        .find(personal_filter)
         .sort(doc! { "createdAt": 1 })
         .await?;
     let mut ranges: Vec<NumberRange> = personal_cursor.try_collect().await?;
 
+    let mut master_filter = crate::utils::tenant::tenant_filter(tenant_id);
+    master_filter.insert("scope", "master");
+    master_filter.insert("isActive", true);
     let master_cursor = db
         .collection::<NumberRange>("numberranges")
-        .find(doc! { "scope": "master", "isActive": true })
+        .find(master_filter)
         .sort(doc! { "createdAt": 1 })
         .await?;
     let master: Vec<NumberRange> = master_cursor.try_collect().await?;
@@ -53,12 +61,15 @@ async fn find_available_ranges(
 /// superadmin-only "Deleted Numbers" flow.
 async fn get_used_numbers(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     range_start: i64,
     range_end: i64,
 ) -> mongodb::error::Result<HashSet<i64>> {
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    filter.insert("consignmentNo", doc! { "$gte": range_start, "$lte": range_end });
     let cursor = db
         .collection::<ConsignmentNoOnly>("bilties")
-        .find(doc! { "consignmentNo": { "$gte": range_start, "$lte": range_end } })
+        .find(filter.clone())
         .projection(doc! { "consignmentNo": 1 })
         .await?;
     let records: Vec<ConsignmentNoOnly> = cursor.try_collect().await?;
@@ -66,7 +77,7 @@ async fn get_used_numbers(
 
     let deleted_cursor = db
         .collection::<ConsignmentNoOnly>("deletednumbers")
-        .find(doc! { "consignmentNo": { "$gte": range_start, "$lte": range_end } })
+        .find(filter)
         .projection(doc! { "consignmentNo": 1 })
         .await?;
     let deleted_records: Vec<ConsignmentNoOnly> = deleted_cursor.try_collect().await?;
@@ -83,18 +94,24 @@ async fn get_used_numbers(
 /// full-scan behavior whenever the hint is stale or out of bounds — full
 /// correctness is preserved either way, this only changes the common case
 /// from O(range size) to O(1).
-async fn find_candidate(db: &Database, range: &NumberRange) -> mongodb::error::Result<i64> {
+async fn find_candidate(
+    db: &Database,
+    tenant_id: Option<ObjectId>,
+    range: &NumberRange,
+) -> mongodb::error::Result<i64> {
     let hinted = range.next_number.max(range.range_start);
 
     if hinted <= range.range_end {
+        let mut hinted_filter = crate::utils::tenant::tenant_filter(tenant_id);
+        hinted_filter.insert("consignmentNo", hinted);
         let hinted_is_used = db
             .collection::<ConsignmentNoOnly>("bilties")
-            .find_one(doc! { "consignmentNo": hinted })
+            .find_one(hinted_filter.clone())
             .await?
             .is_some();
         let hinted_is_deleted = db
             .collection::<ConsignmentNoOnly>("deletednumbers")
-            .find_one(doc! { "consignmentNo": hinted })
+            .find_one(hinted_filter)
             .await?
             .is_some();
 
@@ -103,7 +120,7 @@ async fn find_candidate(db: &Database, range: &NumberRange) -> mongodb::error::R
         }
     }
 
-    let used_numbers = get_used_numbers(db, range.range_start, range.range_end).await?;
+    let used_numbers = get_used_numbers(db, tenant_id, range.range_start, range.range_end).await?;
     let mut candidate = range.range_start;
     while candidate <= range.range_end && used_numbers.contains(&candidate) {
         candidate += 1;
@@ -118,16 +135,17 @@ async fn find_candidate(db: &Database, range: &NumberRange) -> mongodb::error::R
 /// range on a lock loss, the 100-attempt retry loop) is unchanged.
 pub async fn allocate_consignment_number(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     user_id: ObjectId,
 ) -> Result<i64, AllocationError> {
     for _attempt in 0..100 {
-        let ranges = find_available_ranges(db, user_id).await?;
+        let ranges = find_available_ranges(db, tenant_id, user_id).await?;
         if ranges.is_empty() {
             return Err(AllocationError::NoNumbersAvailable);
         }
 
         for range in ranges {
-            let candidate = find_candidate(db, &range).await?;
+            let candidate = find_candidate(db, tenant_id, &range).await?;
 
             if candidate > range.range_end {
                 db.collection::<Document>("numberranges")
@@ -168,15 +186,13 @@ pub async fn allocate_consignment_number(
 /// back to normal auto-allocation instead).
 pub async fn has_higher_used_number(
     db: &Database,
+    tenant_id: Option<ObjectId>,
     consignment_no: i64,
     range_end: i64,
 ) -> mongodb::error::Result<bool> {
-    let higher = db
-        .collection::<Document>("bilties")
-        .find_one(doc! {
-            "consignmentNo": { "$gt": consignment_no, "$lte": range_end }
-        })
-        .await?;
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    filter.insert("consignmentNo", doc! { "$gt": consignment_no, "$lte": range_end });
+    let higher = db.collection::<Document>("bilties").find_one(filter).await?;
     Ok(higher.is_some())
 }
 
@@ -202,7 +218,7 @@ pub async fn cleanup_stale_deleted_numbers(db: &Database) -> mongodb::error::Res
             .await?;
         let Some(range) = range else { continue };
 
-        if !has_higher_used_number(db, entry.consignment_no, range.range_end).await? {
+        if !has_higher_used_number(db, entry.tenant_id, entry.consignment_no, range.range_end).await? {
             db.collection::<Document>("deletednumbers")
                 .delete_one(doc! { "_id": entry.id })
                 .await?;
@@ -235,7 +251,7 @@ pub async fn reset_range_to_first_available(
         return Ok(());
     };
 
-    let used_numbers = get_used_numbers(db, range.range_start, range.range_end).await?;
+    let used_numbers = get_used_numbers(db, range.tenant_id, range.range_start, range.range_end).await?;
     let mut next_number = range.range_start;
     while next_number <= range.range_end && used_numbers.contains(&next_number) {
         next_number += 1;

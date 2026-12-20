@@ -17,6 +17,20 @@ export interface AuthUser {
   /** Whether this admin's own UI may explain *why* (superadmin's call,
    *  independent of the exemption itself). */
   paymentExemptVisible?: boolean;
+  /** Present only for a sold-to tenant's users; `undefined` for the
+   *  platform's own (AHM) account, which keeps BiltyDocument's hardcoded
+   *  default letterhead. */
+  tenantLetterhead?: {
+    companyName: string;
+    address: string;
+    phoneNumbers: string;
+    gstin: string;
+    pan: string;
+    email: string;
+    bankAccountNo: string;
+    bankIfsc: string;
+    bankBranch: string;
+  } | null;
 }
 
 export interface AuthPayload {

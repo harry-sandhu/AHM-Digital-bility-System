@@ -1,90 +1,22 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { register } from "../api/authApi";
+import React from "react";
+import { Link } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
-import { useToast } from "../context/ToastContext";
-import { getApiErrorMessage } from "../utils/apiError";
-import { normalizePhone } from "../utils/phone";
 
 const SignupPage: React.FC = () => {
-  const navigate = useNavigate();
-  const { showSuccess, showError } = useToast();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      await register({ name: name.trim(), phone: normalizePhone(phone), password });
-      showSuccess("Account created successfully. Redirecting to login...");
-      setTimeout(() => navigate("/login"), 900);
-    } catch (err) {
-      showError(getApiErrorMessage(err, "Signup failed"));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   return (
     <AuthShell
-      title="Create your user account"
-      subtitle="Users can register themselves, agree to the terms before bilty generation, and download the bilty as PDF or PNG with attached terms & conditions. Use digits only for the phone number, for example 9999999999."
+      title="Signups are paused"
+      subtitle="We're adding phone verification and payments before opening signups back up. Thanks for your patience."
     >
-      <form onSubmit={handleSubmit} className="card p-8">
-        <div>
-          <p className="inline-flex rounded-pill bg-success-50 px-3 py-1 text-xs font-semibold text-success-700">
-            User Registration
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-slate-900">Sign up to get started</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Your account will be created as a normal user. Admin accounts are created only by the super admin.
-          </p>
-        </div>
-
-        <div className="mt-6 space-y-4">
-          <input
-            type="text"
-            placeholder="Full name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            className="input"
-          />
-          <div>
-            <input
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              maxLength={15}
-              placeholder="Phone number"
-              value={phone}
-              onChange={(e) => setPhone(normalizePhone(e.target.value))}
-              required
-              className="input"
-            />
-            <p className="mt-2 text-xs text-slate-500">Enter digits only, without spaces or symbols.</p>
-          </div>
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="input"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="mt-6 w-full rounded-2xl bg-success-600 py-3 text-sm font-semibold text-white shadow-lg shadow-success-100 transition hover:bg-success-700 disabled:cursor-not-allowed disabled:bg-success-100"
-        >
-          {isSubmitting ? "Creating account..." : "Create Account"}
-        </button>
+      <div className="card p-8">
+        <p className="inline-flex rounded-pill bg-accent-50 px-3 py-1 text-xs font-semibold text-accent-700">
+          Temporarily closed
+        </p>
+        <h2 className="mt-3 text-3xl font-bold text-slate-900">New accounts aren&apos;t open yet</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-500">
+          We're finishing phone (OTP) verification and payments before letting new users register.
+          Please check back soon.
+        </p>
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Already have an account?{" "}
@@ -92,7 +24,7 @@ const SignupPage: React.FC = () => {
             Login here
           </Link>
         </p>
-      </form>
+      </div>
     </AuthShell>
   );
 };

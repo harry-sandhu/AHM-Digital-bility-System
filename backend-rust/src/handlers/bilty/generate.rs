@@ -5,14 +5,20 @@ pub async fn generate_bilty(
     current_user: UserRecord,
 ) -> Result<impl IntoResponse, AppError> {
     let expires_at_chrono = current_user.bilty_access_expires_at.map(|dt| dt.to_chrono());
-    if !current_user.payment_exempt && is_past_deadline(expires_at_chrono) {
+    // Tenants (sold-to transporters) never have the per-bilty payment
+    // feature at all — they pay a platform subscription instead (see
+    // handlers::tenants).
+    let is_payment_exempt = current_user.tenant_id.is_some()
+        || current_user.payment_exempt
+        || current_user.role == Role::Superadmin;
+    if !is_payment_exempt && is_past_deadline(expires_at_chrono) {
         return Err(AppError::new(
             StatusCode::PAYMENT_REQUIRED,
             "Payment required before bilty generation",
         ));
     }
 
-    let consignment_no = match allocate_consignment_number(&state.db, current_user.id).await {
+    let consignment_no = match allocate_consignment_number(&state.db, current_user.tenant_id, current_user.id).await {
         Ok(number) => number,
         Err(AllocationError::NoNumbersAvailable) => {
             return Err(AppError::new(StatusCode::CONFLICT, NO_CONSIGNMENT_NUMBERS_ERROR))
@@ -36,7 +42,20 @@ pub(super) async fn create_bilty_with_number(
     consignment_no: i64,
 ) -> Result<impl IntoResponse, AppError> {
     let expires_at_chrono = current_user.bilty_access_expires_at.map(|dt| dt.to_chrono());
-    let prefix = format!("AHM-{}", Utc::now().format("%Y"));
+    let number_prefix = match current_user.tenant_id {
+        Some(tenant_id) => {
+            let tenant = state
+                .db
+                .collection::<crate::models::tenant::Tenant>("tenants")
+                .find_one(doc! { "_id": tenant_id })
+                .await
+                .map_err(|_| AppError::internal("Failed to generate bilty number"))?
+                .ok_or_else(|| AppError::internal("Failed to generate bilty number"))?;
+            tenant.slug
+        }
+        None => "AHM".to_string(),
+    };
+    let prefix = format!("{}-{}", number_prefix, Utc::now().format("%Y"));
     let counter_doc = state
         .db
         .collection::<BiltyCounter>("biltycounters")
@@ -50,7 +69,11 @@ pub(super) async fn create_bilty_with_number(
         .map_err(|_| AppError::internal("Failed to generate bilty number"))?
         .ok_or_else(|| AppError::internal("Failed to generate bilty number"))?;
 
-    let bilty_number = format!("AHM-{}-{:04}", &prefix[4..], counter_doc.counter);
+    let bilty_number = format!(
+        "{}-{:04}",
+        prefix,
+        counter_doc.counter
+    );
 
     // `expiresAt = req.user.biltyAccessExpiresAt ? ... : getIndianMidnightDeadline()`.
     // `generate_bilty`'s own deadline gate already guarantees a future
@@ -86,6 +109,7 @@ pub(super) async fn create_bilty_with_number(
         gst_charge_paid: None,
         printed_at: None,
         created_at: Some(BsonDateTime::now()),
+        tenant_id: current_user.tenant_id,
     };
 
     state

@@ -9,6 +9,7 @@ import {
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider, registerExternalToastHandler, useToast } from "./context/ToastContext";
 import type { Role } from "./types/auth";
+import LandingPage from "./Pages/LandingPage";
 import LoginPage from "./Pages/LoginPage";
 import SignupPage from "./Pages/SignupPage";
 import HomePage from "./Pages/HomePage";
@@ -20,6 +21,11 @@ import BiltyTermsPage from "./Pages/BiltyTermsPage";
 import SuperadminDashboardPage from "./Pages/SuperadminDashboardPage";
 import BiltyEditPage from "./Pages/BiltyEditPage";
 import SuggestionsPage from "./Pages/SuggestionsPage";
+import RaastaCheckPage from "./Pages/RaastaCheckPage";
+import TenantInvitePage from "./Pages/TenantInvitePage";
+import TenantsPage from "./Pages/TenantsPage";
+import SubscriptionLockedPage from "./Pages/SubscriptionLockedPage";
+import LoadingScreen from "./components/LoadingScreen";
 
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -42,15 +48,29 @@ const AppRoutes = () => {
   const { token, isInitializing } = useAuth();
 
   if (isInitializing) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-center text-sm text-slate-600">
-        Checking your saved session...
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
     <Routes>
+      <Route path="/raasta-check" element={<RaastaCheckPage />} />
+      <Route path="/tenant-invite/:token" element={<TenantInvitePage />} />
+      <Route
+        path="/subscription-locked"
+        element={
+          <ProtectedRoute>
+            <SubscriptionLockedPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/superadmin/tenants"
+        element={
+          <ProtectedRoute allowedRoles={["superadmin"]}>
+            <TenantsPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/login"
         element={!token ? <LoginPage /> : <Navigate to="/" replace />}
@@ -62,11 +82,13 @@ const AppRoutes = () => {
 
       <Route
         path="/"
-        element={
+        element={token ? (
           <ProtectedRoute>
             <HomePage />
           </ProtectedRoute>
-        }
+        ) : (
+          <LandingPage />
+        )}
       />
       <Route
         path="/bilty/terms"
@@ -133,10 +155,7 @@ const AppRoutes = () => {
         }
       />
 
-      <Route
-        path="*"
-        element={<Navigate to={token ? "/" : "/login"} replace />}
-      />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };

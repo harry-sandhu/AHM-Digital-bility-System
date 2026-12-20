@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   createBilty,
   extractBillData,
@@ -78,9 +78,14 @@ type ExtraPaymentPrompt = {
  */
 const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, role, updateUser } = useAuth();
   const isEditMode = Boolean(editBiltyId);
   const isSuperadmin = role === "superadmin";
+  // Captured once per mount: the Home/My Bilties list links here with
+  // ?autoprint=1 so "Print" opens straight into the print flow below.
+  const autoPrintRequestedRef = useRef(new URLSearchParams(location.search).get("autoprint") === "1");
+  const autoPrintTriggeredRef = useRef(false);
   const { showSuccess, showError, showToast } = useToast();
   const [formData, setFormData] = useState<BiltyFormState>({
     ...initialBiltyFormData,
@@ -364,8 +369,9 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
       savedSnapshot: savedSnapshot ?? undefined,
       updatedAt: new Date().toISOString(),
       expiresAt: deadlineAt || undefined,
+      printedAt,
     });
-  }, [user?.id, biltyId, formData, hasSavedBilty, savedSnapshot, deadlineAt, isEditMode]);
+  }, [user?.id, biltyId, formData, hasSavedBilty, savedSnapshot, deadlineAt, printedAt, isEditMode]);
 
   // Once a freshly reserved bilty's number is in the form, that untouched
   // state is the baseline: nothing to save until the user changes something.
@@ -735,6 +741,39 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
     }
   };
 
+  // Came here via the bilty list's "Print" link (?autoprint=1): once the
+  // saved bilty has finished loading, run the exact same print flow a click
+  // on the Print button would, then return to the list.
+  useEffect(() => {
+    if (
+      !autoPrintRequestedRef.current ||
+      autoPrintTriggeredRef.current ||
+      !isEditMode ||
+      isPreparing ||
+      !hasSavedBilty
+    ) {
+      return;
+    }
+
+    autoPrintTriggeredRef.current = true;
+
+    const handleAfterPrint = () => {
+      window.removeEventListener("afterprint", handleAfterPrint);
+      document.title = originalTitleRef.current;
+      navigate("/");
+    };
+
+    void (async () => {
+      const canPrint = await handleBeforePrint();
+      if (!canPrint) {
+        navigate("/");
+        return;
+      }
+      window.addEventListener("afterprint", handleAfterPrint);
+      window.print();
+    })();
+  }, [isEditMode, isPreparing, hasSavedBilty]);
+
   return (
     <form onSubmit={handleSubmit} className="mt-4 w-full pb-8">
       <div className="mx-auto max-w-[1100px] px-2 sm:px-4">
@@ -894,16 +933,17 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
               onSelectPacking={isLocked ? undefined : handleSelectPacking}
             onSelectDelivery={isLocked ? undefined : handleSelectDelivery}
               suggestions={suggestions}
+              letterhead={user?.tenantLetterhead}
             />
           </div>
           {printOriginal ? (
             <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} />
+              <BiltyDocument formData={formData} letterhead={user?.tenantLetterhead} />
             </div>
           ) : null}
           {printDuplicate ? (
             <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} basisCopy />
+              <BiltyDocument formData={formData} basisCopy letterhead={user?.tenantLetterhead} />
             </div>
           ) : null}
           {/* Terms & conditions: opt-in via the checkbox above, not printed by default */}

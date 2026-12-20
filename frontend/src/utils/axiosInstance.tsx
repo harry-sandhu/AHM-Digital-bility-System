@@ -65,6 +65,21 @@ axiosInstance.interceptors.response.use(
       ) {
         window.location.href = "/login";
       }
+    } else if (
+      error.response?.status === 402 &&
+      error.response.data?.code === "TENANT_SUBSCRIPTION_LOCKED"
+    ) {
+      // A tenant's subscription has lapsed — the backend blocks every
+      // route except the subscription ones themselves. Unlike a 401, the
+      // session stays logged in; only navigation changes. A plain 402 with
+      // no code (e.g. the per-bilty payment gate) is left for the calling
+      // component to handle itself.
+      if (
+        typeof window !== "undefined" &&
+        window.location.pathname !== "/subscription-locked"
+      ) {
+        window.location.href = "/subscription-locked";
+      }
     } else if (!error.response) {
       // No response at all (network failure, timeout, CORS rejection) —
       // nothing downstream has a server message to show, so this is the

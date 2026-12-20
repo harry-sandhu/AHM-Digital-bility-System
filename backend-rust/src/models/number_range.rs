@@ -36,6 +36,9 @@ pub struct NumberRange {
     pub created_by: ObjectId,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
+    /// `None` = the platform's own (AHM) tenant. See models::tenant.
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }
 
 impl NumberRange {

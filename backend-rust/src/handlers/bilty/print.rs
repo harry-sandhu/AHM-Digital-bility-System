@@ -14,7 +14,8 @@ pub async fn mark_printed(
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Bilty not found"))?;
 
-    if bilty.created_by != current_user.id && !can_manage_all_bilties(current_user.role) {
+    let same_tenant = bilty.tenant_id == current_user.tenant_id;
+    if (!same_tenant || bilty.created_by != current_user.id) && !(same_tenant && can_manage_all_bilties(current_user.role)) {
         return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
     }
 
@@ -45,6 +46,15 @@ pub async fn get_revisions(
 ) -> Result<impl IntoResponse, AppError> {
     require_role(&current_user, &[Role::Superadmin])?;
     let object_id = ObjectId::parse_str(&id).map_err(|_| bad_request("Invalid bilty id"))?;
+
+    let mut owned_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    owned_filter.insert("_id", object_id);
+    state
+        .db
+        .collection::<Bilty>("bilties")
+        .find_one(owned_filter)
+        .await?
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Bilty not found"))?;
 
     let cursor = state
         .db

@@ -47,6 +47,10 @@ const LoginPage: React.FC = () => {
           <p className="mt-2 text-sm leading-6 text-slate-500">
             Super admins, admins, and users log in here using phone and password.
           </p>
+          <p className="mt-4 rounded-card border border-accent-100 bg-accent-50 px-4 py-3 text-xs leading-5 text-accent-700">
+            Admin and user login is paused while we add phone verification and payments. Only the
+            super admin can log in for now.
+          </p>
         </div>
 
         <div className="mt-6 space-y-4">

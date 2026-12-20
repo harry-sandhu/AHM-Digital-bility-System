@@ -28,8 +28,9 @@ pub async fn update_bilty(
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Bilty not found"))?;
 
-    let is_owner_or_manager =
-        bilty.created_by == current_user.id || can_manage_all_bilties(current_user.role);
+    let same_tenant = bilty.tenant_id == current_user.tenant_id;
+    let is_owner_or_manager = same_tenant
+        && (bilty.created_by == current_user.id || can_manage_all_bilties(current_user.role));
     if !is_owner_or_manager {
         return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
     }

@@ -16,4 +16,9 @@ pub struct AppState {
     pub pdfium: Option<Arc<Pdfium>>,
     /// Local invoice-reading OCR service; `None` = use the built-in Tesseract path only.
     pub ocr_service: Option<OcrServiceClient>,
+    pub frontend_url: String,
+    /// `None` when CASHFREE_APP_ID/CASHFREE_SECRET_KEY aren't set — tenant
+    /// subscription payment links can't be created until they are, but
+    /// everything else (including the AHM account) is unaffected.
+    pub cashfree: Option<crate::utils::cashfree::CashfreeConfig>,
 }

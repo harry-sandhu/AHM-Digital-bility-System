@@ -54,6 +54,9 @@ pub struct Bilty {
     pub printed_at: Option<BsonDateTime>,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
+    /// `None` = the platform's own (AHM) tenant. See models::tenant.
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }
 
 /// Lean projection used only by the consignment-number allocator (which

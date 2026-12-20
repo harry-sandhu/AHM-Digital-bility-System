@@ -12,7 +12,7 @@ pub async fn list_deleted_numbers(
     let cursor = state
         .db
         .collection::<DeletedNumber>("deletednumbers")
-        .find(doc! {})
+        .find(crate::utils::tenant::tenant_filter(current_user.tenant_id))
         .sort(doc! { "deletedAt": -1 })
         .await?;
     let entries: Vec<DeletedNumber> = cursor.try_collect().await?;
@@ -43,10 +43,12 @@ pub async fn recreate_deleted_bilty(
 ) -> Result<impl IntoResponse, AppError> {
     require_role(&current_user, &[Role::Superadmin])?;
 
+    let mut filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    filter.insert("consignmentNo", consignment_no);
     let deleted = state
         .db
         .collection::<Document>("deletednumbers")
-        .find_one_and_delete(doc! { "consignmentNo": consignment_no })
+        .find_one_and_delete(filter)
         .await?
         .ok_or_else(|| {
             AppError::new(

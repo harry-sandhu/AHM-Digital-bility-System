@@ -35,7 +35,10 @@ pub async fn get_bilty_by_id(
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Bilty not found"))?;
 
-    if bilty.created_by != current_user.id && !can_manage_all_bilties(current_user.role) {
+    let same_tenant = bilty.tenant_id == current_user.tenant_id;
+    if (bilty.created_by != current_user.id || !same_tenant)
+        && !(can_manage_all_bilties(current_user.role) && same_tenant)
+    {
         return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
     }
 
@@ -51,7 +54,7 @@ pub async fn get_all_bilty(
     let cursor = state
         .db
         .collection::<Bilty>("bilties")
-        .find(doc! {})
+        .find(crate::utils::tenant::tenant_filter(current_user.tenant_id))
         .sort(doc! { "createdAt": -1 })
         .await?;
 

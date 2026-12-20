@@ -63,6 +63,13 @@ pub struct User {
     /// time, not left to a DB default, since `getAllUsers` sorts by it.
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
+    /// `None` means this is the original/default (AHM) tenant — the
+    /// platform owner. `Some(id)` scopes this user to one sold-to
+    /// transporter (see models::tenant). Added for multi-tenancy; absent on
+    /// every pre-existing document, which Mongo treats as equivalent to an
+    /// explicit `null` for query purposes, so no backfill is needed.
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }
 
 impl Default for Role {
@@ -102,6 +109,8 @@ pub struct UserRecord {
     pub payment_exempt_visible: bool,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
+    #[serde(rename = "tenantId", default)]
+    pub tenant_id: Option<ObjectId>,
 }
 
 /// The JSON shape sent to clients — mirrors `sanitizeUser` in
@@ -132,6 +141,12 @@ pub struct PublicUser {
     pub payment_exempt: bool,
     #[serde(rename = "paymentExemptVisible")]
     pub payment_exempt_visible: bool,
+    /// Populated by the handler (not derivable from `UserRecord` alone — it
+    /// needs a `Tenant` lookup) when this user belongs to a tenant. `None`
+    /// for the platform's own (AHM) users, who keep using the hardcoded
+    /// letterhead baked into BiltyDocument on the frontend.
+    #[serde(rename = "tenantLetterhead", skip_serializing_if = "Option::is_none")]
+    pub tenant_letterhead: Option<crate::models::tenant::TenantLetterhead>,
 }
 
 fn to_iso_string(value: Option<BsonDateTime>) -> Option<String> {
@@ -213,6 +228,7 @@ pub fn sanitize_user(user: &impl SanitizableUser) -> PublicUser {
         credit_balance: user.credit_balance().unwrap_or(0.0),
         payment_exempt: user.payment_exempt(),
         payment_exempt_visible: user.payment_exempt_visible(),
+        tenant_letterhead: None,
     }
 }
 
