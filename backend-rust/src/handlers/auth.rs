@@ -112,7 +112,9 @@ pub async fn login(
         .map_err(|_| AppError::internal("Login failed"))?;
 
     let mut public_user = sanitize_user(&user);
-    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+    let (letterhead, format) = fetch_tenant_branding(&state, user.tenant_id).await;
+    public_user.tenant_letterhead = letterhead;
+    public_user.tenant_format = format;
 
     Ok(Json(json!({
         "token": token,
@@ -120,23 +122,29 @@ pub async fn login(
     })))
 }
 
-/// Looks up the tenant's letterhead for `/auth/login` and `/auth/me` — not
-/// derivable from `UserRecord`/`User` alone (they only carry `tenantId`).
-/// `None` for the platform's own (AHM) users, who keep the hardcoded
-/// letterhead baked into BiltyDocument on the frontend.
-pub(crate) async fn fetch_tenant_letterhead(
+/// Looks up the tenant's letterhead and printed-bilty format for
+/// `/auth/login` and `/auth/me` — not derivable from `UserRecord`/`User`
+/// alone (they only carry `tenantId`). `(None, None)` for the platform's own
+/// (AHM) users, who keep the hardcoded AHM letterhead and layout baked into
+/// the frontend.
+pub(crate) async fn fetch_tenant_branding(
     state: &AppState,
     tenant_id: Option<mongodb::bson::oid::ObjectId>,
-) -> Option<crate::models::tenant::TenantLetterhead> {
-    let tenant_id = tenant_id?;
-    state
+) -> (Option<crate::models::tenant::TenantLetterhead>, Option<String>) {
+    let Some(tenant_id) = tenant_id else {
+        return (None, None);
+    };
+    let tenant = state
         .db
         .collection::<crate::models::tenant::Tenant>("tenants")
         .find_one(doc! { "_id": tenant_id })
         .await
         .ok()
-        .flatten()
-        .map(|tenant| tenant.letterhead)
+        .flatten();
+    match tenant {
+        Some(tenant) => (Some(tenant.letterhead), Some(tenant.format)),
+        None => (None, None),
+    }
 }
 
 /// Mirrors authController.ts's `getCurrentUser`. The 401 "Authentication
@@ -148,6 +156,8 @@ pub async fn get_current_user(
     user: UserRecord,
 ) -> impl IntoResponse {
     let mut public_user = sanitize_user(&user);
-    public_user.tenant_letterhead = fetch_tenant_letterhead(&state, user.tenant_id).await;
+    let (letterhead, format) = fetch_tenant_branding(&state, user.tenant_id).await;
+    public_user.tenant_letterhead = letterhead;
+    public_user.tenant_format = format;
     Json(json!({ "user": public_user }))
 }

@@ -13,6 +13,12 @@ export type TenantLetterheadInput = {
   bankBranch: string;
 };
 
+export type LetterheadTemplate = {
+  id: string;
+  name: string;
+  letterhead: TenantLetterheadInput;
+};
+
 export type Tenant = {
   id: string;
   name: string;
@@ -24,6 +30,7 @@ export type Tenant = {
   trialEndsAt: string | null;
   subscriptionPaidUntil: string | null;
   locked: boolean;
+  format: string;
 };
 
 export const listTenants = () => axiosInstance.get<Tenant[]>("/tenants");
@@ -33,6 +40,7 @@ export const createTenant = (data: {
   slug: string;
   monthlyFee?: number;
   letterhead: TenantLetterheadInput;
+  format?: string;
 }) => axiosInstance.post<{ tenant: Tenant; inviteUrl: string }>("/tenants", data);
 
 export const getTenantInvite = (token: string) =>
@@ -42,6 +50,15 @@ export const acceptTenantInvite = (
   token: string,
   data: { name: string; phone: string; password: string }
 ) => axiosInstance.post<AuthPayload>(`/tenants/invite/${token}/accept`, data);
+
+export const listLetterheadTemplates = () =>
+  axiosInstance.get<LetterheadTemplate[]>("/tenants/templates");
+
+export const createLetterheadTemplate = (data: { name: string; letterhead: TenantLetterheadInput }) =>
+  axiosInstance.post<LetterheadTemplate>("/tenants/templates", data);
+
+export const deleteLetterheadTemplate = (id: string) =>
+  axiosInstance.delete(`/tenants/templates/${id}`);
 
 export const getSubscriptionStatus = () =>
   axiosInstance.get<Tenant>("/tenants/subscription/status");

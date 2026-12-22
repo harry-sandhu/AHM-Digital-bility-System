@@ -115,11 +115,16 @@ pub async fn update_bilty(
     }
 
     // Tier adjustment: compare the fee for the new freight against the fee
-    // originally paid for this bilty.
+    // originally paid for this bilty. Mirrors generate.rs's own exemption
+    // rule (any tenant user, or an AHM admin/superadmin marked exempt) -
+    // without this, every tenant user would be wrongly asked to "pay extra"
+    // the moment their freight crossed into a higher pricing tier, even
+    // though tenants never pay per-bilty at all.
+    let is_payment_exempt = current_user.tenant_id.is_some() || current_user.payment_exempt;
     let freight_now = parse_amount(next_form_data.get_str("freight").ok());
     let mut new_adjustment = bilty.freight_adjustment;
     let mut new_extra_paid = bilty.extra_paid;
-    if freight_now > 0.0 {
+    if freight_now > 0.0 && !is_payment_exempt {
         let base_fee = bilty.payment_amount.unwrap_or(DEFAULT_BILTY_ACCESS_AMOUNT);
         let adjustment = get_bilty_access_amount(freight_now) - base_fee;
         let already_paid = bilty.extra_paid.unwrap_or(0.0);
@@ -165,7 +170,7 @@ pub async fn update_bilty(
     let mut gst_credited = 0.0_f64;
     if gst_required > gst_paid + 0.004 {
         let due = round2(gst_required - gst_paid);
-        if is_owner {
+        if is_owner && !is_payment_exempt {
             let credit_used = round2(user_credit.min(due).max(0.0));
             if body.confirm_gst_payment != Some(true) {
                 return Ok((
@@ -187,7 +192,7 @@ pub async fn update_bilty(
         }
         bilty.gst_charge_paid = Some(gst_required);
     } else if gst_required < gst_paid - 0.004 {
-        if is_owner {
+        if is_owner && !is_payment_exempt {
             gst_credited = round2(gst_paid - gst_required);
             credit_delta = gst_credited;
         }

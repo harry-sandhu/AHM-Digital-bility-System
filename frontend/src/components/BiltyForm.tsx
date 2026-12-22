@@ -12,6 +12,7 @@ import {
 import { getContacts } from "../api/contactsApi";
 import type { SavedContact } from "../api/contactsApi";
 import BiltyDocument from "./BiltyDocument";
+import KgnBiltyDocument from "./KgnBiltyDocument";
 import BiltyDownloadButtons, { type PrintCopies } from "./BiltyDownloadButtons";
 import BiltyMobileForm from "./BiltyMobileForm";
 import BiltyRevisionsModal from "./BiltyRevisionsModal";
@@ -908,7 +909,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
           </div>
         ) : null}
 
-        <div className="no-print lg:hidden">
+        <div className="no-print">
           <BiltyMobileForm
             formData={formData}
             onChange={isLocked ? undefined : handleChange}
@@ -917,33 +918,35 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
             onSelectPacking={isLocked ? undefined : handleSelectPacking}
             onSelectDelivery={isLocked ? undefined : handleSelectDelivery}
             suggestions={suggestions}
+            format={user?.tenantFormat}
           />
         </div>
 
         <div className="print-pages mx-auto min-w-[900px] max-w-[1100px] overflow-x-auto">
-          {/* On-screen editable page. Never printed: the printed Original and
-              Duplicate below are static renders, so placeholders, empty date
-              pickers and focus rings can't leak onto paper. */}
-          <div className="print-page print-bilty-page print-skip">
-            <BiltyDocument
-              formData={formData}
-              onChange={isLocked ? undefined : handleChange}
-              onSelectConsignor={isLocked ? undefined : handleSelectConsignor}
-              onSelectConsignee={isLocked ? undefined : handleSelectConsignee}
-              onSelectPacking={isLocked ? undefined : handleSelectPacking}
-            onSelectDelivery={isLocked ? undefined : handleSelectDelivery}
-              suggestions={suggestions}
-              letterhead={user?.tenantLetterhead}
-            />
-          </div>
           {printOriginal ? (
-            <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} letterhead={user?.tenantLetterhead} />
+            <div
+              className={`print-page print-bilty-page print-only-copy${
+                user?.tenantFormat === "kgn" ? " print-page-landscape" : ""
+              }`}
+            >
+              {user?.tenantFormat === "kgn" ? (
+                <KgnBiltyDocument formData={formData} letterhead={user?.tenantLetterhead} />
+              ) : (
+                <BiltyDocument formData={formData} letterhead={user?.tenantLetterhead} />
+              )}
             </div>
           ) : null}
           {printDuplicate ? (
-            <div className="print-page print-bilty-page print-only-copy">
-              <BiltyDocument formData={formData} basisCopy letterhead={user?.tenantLetterhead} />
+            <div
+              className={`print-page print-bilty-page print-only-copy${
+                user?.tenantFormat === "kgn" ? " print-page-landscape" : ""
+              }`}
+            >
+              {user?.tenantFormat === "kgn" ? (
+                <KgnBiltyDocument formData={formData} basisCopy letterhead={user?.tenantLetterhead} />
+              ) : (
+                <BiltyDocument formData={formData} basisCopy letterhead={user?.tenantLetterhead} />
+              )}
             </div>
           ) : null}
           {/* Terms & conditions: opt-in via the checkbox above, not printed by default */}

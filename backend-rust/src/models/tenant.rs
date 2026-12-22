@@ -5,6 +5,10 @@ fn default_monthly_fee() -> f64 {
     1000.0
 }
 
+fn default_format() -> String {
+    "ahm".to_string()
+}
+
 /// Company letterhead printed on a tenant's bilties, replacing the
 /// hardcoded AHM Transport Service block in BiltyDocument. Entered by the
 /// platform owner when the tenant is created — not a tenant self-service
@@ -58,6 +62,12 @@ pub struct Tenant {
     #[serde(rename = "subscriptionPaidUntil", default)]
     pub subscription_paid_until: Option<BsonDateTime>,
     pub letterhead: TenantLetterhead,
+    /// Which printed bilty layout this tenant's bilties use. The data-entry
+    /// form is the same for every tenant regardless of format - only the
+    /// printed page's field positions/labels differ. "ahm" = the original
+    /// hardcoded AHM layout; "kgn" = the K.G.N. Transport Company layout.
+    #[serde(default = "default_format")]
+    pub format: String,
     #[serde(rename = "createdAt", default)]
     pub created_at: Option<BsonDateTime>,
 }
@@ -81,6 +91,34 @@ impl Tenant {
     }
 }
 
+/// A saved, named letterhead the platform owner can reuse across tenants
+/// (e.g. a transporter they already onboarded once) instead of retyping the
+/// same company details every time a new tenant is created.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LetterheadTemplate {
+    #[serde(rename = "_id")]
+    pub id: ObjectId,
+    pub name: String,
+    pub letterhead: TenantLetterhead,
+    #[serde(rename = "createdAt", default)]
+    pub created_at: Option<BsonDateTime>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PublicLetterheadTemplate {
+    pub id: String,
+    pub name: String,
+    pub letterhead: TenantLetterhead,
+}
+
+pub fn sanitize_letterhead_template(template: &LetterheadTemplate) -> PublicLetterheadTemplate {
+    PublicLetterheadTemplate {
+        id: template.id.to_hex(),
+        name: template.name.clone(),
+        letterhead: template.letterhead.clone(),
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct PublicTenant {
     pub id: String,
@@ -97,6 +135,7 @@ pub struct PublicTenant {
     #[serde(rename = "subscriptionPaidUntil")]
     pub subscription_paid_until: Option<String>,
     pub locked: bool,
+    pub format: String,
 }
 
 fn to_iso(value: Option<BsonDateTime>) -> Option<String> {
@@ -115,5 +154,6 @@ pub fn sanitize_tenant(tenant: &Tenant) -> PublicTenant {
         trial_ends_at: to_iso(tenant.trial_ends_at),
         subscription_paid_until: to_iso(tenant.subscription_paid_until),
         locked: tenant.is_locked(now),
+        format: tenant.format.clone(),
     }
 }

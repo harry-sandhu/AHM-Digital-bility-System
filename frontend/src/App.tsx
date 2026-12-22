@@ -21,7 +21,6 @@ import BiltyTermsPage from "./Pages/BiltyTermsPage";
 import SuperadminDashboardPage from "./Pages/SuperadminDashboardPage";
 import BiltyEditPage from "./Pages/BiltyEditPage";
 import SuggestionsPage from "./Pages/SuggestionsPage";
-import RaastaCheckPage from "./Pages/RaastaCheckPage";
 import TenantInvitePage from "./Pages/TenantInvitePage";
 import TenantsPage from "./Pages/TenantsPage";
 import SubscriptionLockedPage from "./Pages/SubscriptionLockedPage";
@@ -53,7 +52,6 @@ const AppRoutes = () => {
 
   return (
     <Routes>
-      <Route path="/raasta-check" element={<RaastaCheckPage />} />
       <Route path="/tenant-invite/:token" element={<TenantInvitePage />} />
       <Route
         path="/subscription-locked"

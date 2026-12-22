@@ -37,6 +37,25 @@ export type BiltyFormState = {
   balanceAmt: string;
   declaredValue: string;
   driver: string;
+  /** Fields below this line only exist for tenants on the "kgn" bilty
+   * format (see Tenant.format on the backend) — AHM's own printed layout
+   * ignores them entirely. Kept on the one shared BiltyFormState/entry form
+   * rather than a second form, per the "same entry form for everyone"
+   * decision; only the printed page differs by format. */
+  eWayBillNo: string;
+  invoiceValue: string;
+  dimensionLxWxH: string;
+  cft: string;
+  declaredWeight: string;
+  surcharge: string;
+  collectionCharges: string;
+  doorDelCharges: string;
+  stCharges: string;
+  otherCharges: string;
+  cenvatCopyAttached: string;
+  riskType: string;
+  freightPayableBy: string;
+  gstinPayableBy: string;
   remarks: string;
   bookingClerk: string;
 };
@@ -80,6 +99,20 @@ export const initialBiltyFormData: BiltyFormState = {
   balanceAmt: "0",
   declaredValue: "",
   driver: "",
+  eWayBillNo: "",
+  invoiceValue: "",
+  dimensionLxWxH: "",
+  cft: "",
+  declaredWeight: "",
+  surcharge: "",
+  collectionCharges: "",
+  doorDelCharges: "",
+  stCharges: "",
+  otherCharges: "",
+  cenvatCopyAttached: "",
+  riskType: "",
+  freightPayableBy: "",
+  gstinPayableBy: "",
   remarks: "",
   bookingClerk: "",
 };

@@ -7,6 +7,8 @@ type ChangeHandler = (
   e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
 ) => void;
 
+type SelectHandler = (e: React.ChangeEvent<HTMLSelectElement>) => void;
+
 type BiltyMobileFormProps = {
   formData: BiltyFormState;
   onChange?: ChangeHandler;
@@ -21,6 +23,10 @@ type BiltyMobileFormProps = {
     packing: Suggestion[];
     delivery: Suggestion[];
   };
+  /** The tenant's printed bilty layout ("ahm" | "kgn", see Tenant.format on
+   *  the backend). When "kgn", an extra section of fields that only the KGN
+   *  printed layout uses appears at the end of this form. */
+  format?: string;
 };
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -95,6 +101,37 @@ const Area: React.FC<{
   );
 };
 
+const Select: React.FC<{
+  label: string;
+  name: keyof BiltyFormState;
+  value: string;
+  options: readonly [string, string][];
+  onChange?: SelectHandler;
+}> = ({ label, name, value, options, onChange }) => {
+  const id = `mobile-${name}`;
+
+  return (
+    <label htmlFor={id} className="block text-sm">
+      <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+      <select
+        id={id}
+        name={name}
+        value={value ?? ""}
+        onChange={onChange}
+        disabled={!onChange}
+        className={fieldClassName}
+      >
+        <option value="">—</option>
+        {options.map(([optionValue, optionLabel]) => (
+          <option key={optionValue} value={optionValue}>
+            {optionLabel}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+};
+
 const RadioGroup: React.FC<{
   label: string;
   name: keyof BiltyFormState;
@@ -132,7 +169,9 @@ const BiltyMobileForm: React.FC<BiltyMobileFormProps> = ({
   onSelectPacking,
   onSelectDelivery,
   suggestions,
+  format,
 }) => {
+  const selectOnChange = onChange as unknown as SelectHandler | undefined;
   return (
     <div className="grid gap-4">
       <Section title="Reserved Bilty">
@@ -274,6 +313,69 @@ const BiltyMobileForm: React.FC<BiltyMobileFormProps> = ({
         <Area label="Signature or Remarks" name="remarks" value={formData.remarks} onChange={onChange} rows={3} />
         <Field label="Booking Clerk" name="bookingClerk" value={formData.bookingClerk} onChange={onChange} />
       </Section>
+
+      {format === "kgn" ? (
+        <Section title="Extra fields for this tenant's printed format">
+          <Field label="E-way Bill No." name="eWayBillNo" value={formData.eWayBillNo} onChange={onChange} />
+          <Field label="Invoice Value" name="invoiceValue" value={formData.invoiceValue} onChange={onChange} inputMode="decimal" />
+          <Field label="Dimension (L x W x H)" name="dimensionLxWxH" value={formData.dimensionLxWxH} onChange={onChange} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="CFT" name="cft" value={formData.cft} onChange={onChange} inputMode="decimal" />
+            <Field label="Weight Declared" name="declaredWeight" value={formData.declaredWeight} onChange={onChange} inputMode="decimal" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Surcharge" name="surcharge" value={formData.surcharge} onChange={onChange} inputMode="decimal" />
+            <Field label="Collection Charges" name="collectionCharges" value={formData.collectionCharges} onChange={onChange} inputMode="decimal" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Door Del. Charges" name="doorDelCharges" value={formData.doorDelCharges} onChange={onChange} inputMode="decimal" />
+            <Field label="St. Charges" name="stCharges" value={formData.stCharges} onChange={onChange} inputMode="decimal" />
+          </div>
+          <Field label="Other Charges" name="otherCharges" value={formData.otherCharges} onChange={onChange} inputMode="decimal" />
+          <Select
+            label="Owner's/Carrier's Risk"
+            name="riskType"
+            value={formData.riskType}
+            onChange={selectOnChange}
+            options={[
+              ["Owner", "Owner's Risk"],
+              ["Carrier", "Carrier's Risk"],
+            ]}
+          />
+          <Select
+            label="Freight Payable By"
+            name="freightPayableBy"
+            value={formData.freightPayableBy}
+            onChange={selectOnChange}
+            options={[
+              ["Consignee", "Consignee"],
+              ["TBB-Consignor", "TBB-Consignor"],
+              ["To-Pay", "To-Pay"],
+            ]}
+          />
+          <Select
+            label="GSTIN Payable By"
+            name="gstinPayableBy"
+            value={formData.gstinPayableBy}
+            onChange={selectOnChange}
+            options={[
+              ["Goods Transport Agency", "Goods Transport Agency"],
+              ["Consignee", "Consignee"],
+              ["Consignor", "Consignor"],
+            ]}
+          />
+          <Select
+            label="CENVAT Copy Attached"
+            name="cenvatCopyAttached"
+            value={formData.cenvatCopyAttached}
+            onChange={selectOnChange}
+            options={[
+              ["Yes", "Yes"],
+              ["No", "No"],
+            ]}
+          />
+        </Section>
+      ) : null}
     </div>
   );
 };

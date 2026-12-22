@@ -147,6 +147,11 @@ pub struct PublicUser {
     /// letterhead baked into BiltyDocument on the frontend.
     #[serde(rename = "tenantLetterhead", skip_serializing_if = "Option::is_none")]
     pub tenant_letterhead: Option<crate::models::tenant::TenantLetterhead>,
+    /// Which printed bilty layout to use for this user's tenant (see
+    /// `Tenant::format`). `None` for the platform's own (AHM) users, who
+    /// always get the hardcoded AHM layout.
+    #[serde(rename = "tenantFormat", skip_serializing_if = "Option::is_none")]
+    pub tenant_format: Option<String>,
 }
 
 fn to_iso_string(value: Option<BsonDateTime>) -> Option<String> {
@@ -229,6 +234,7 @@ pub fn sanitize_user(user: &impl SanitizableUser) -> PublicUser {
         payment_exempt: user.payment_exempt(),
         payment_exempt_visible: user.payment_exempt_visible(),
         tenant_letterhead: None,
+        tenant_format: None,
     }
 }
 

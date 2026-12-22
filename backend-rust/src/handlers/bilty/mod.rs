@@ -91,7 +91,10 @@ async fn apply_credit(db: &mongodb::Database, user_id: ObjectId, delta: f64) -> 
 }
 
 /// backend/src/controllers/biltyController.ts's `BILTY_FORM_FIELDS`,
-/// ported verbatim and in the same order.
+/// ported verbatim and in the same order, plus the "kgn" bilty-format
+/// fields (see BiltyFormState on the frontend) appended at the end — these
+/// only ever get a value for a tenant on that format, but the whitelist
+/// itself has no per-tenant concept, so every field is always accepted.
 const BILTY_FORM_FIELDS: &[&str] = &[
     "lorryNo", "invoiceNoDate", "invoiceDate", "deliveryAddress", "phoneNo",
     "insuranceCompany", "insurancePolicyNo", "insuranceDate", "insuranceCertNo", "insuranceAmount",
@@ -100,6 +103,9 @@ const BILTY_FORM_FIELDS: &[&str] = &[
     "packages", "methodOfPacking", "description", "actualWt", "chargedWt", "rate", "amount",
     "freight", "labour", "gstCharges", "biltyCharges", "kanta", "grandTotal", "advance",
     "balanceAmt", "declaredValue", "driver", "remarks", "bookingClerk",
+    "eWayBillNo", "invoiceValue", "dimensionLxWxH", "cft", "declaredWeight", "surcharge",
+    "collectionCharges", "doorDelCharges", "stCharges", "otherCharges", "cenvatCopyAttached",
+    "riskType", "freightPayableBy", "gstinPayableBy",
 ];
 
 /// A cap that doesn't exist in the Node version at all (the audit flagged

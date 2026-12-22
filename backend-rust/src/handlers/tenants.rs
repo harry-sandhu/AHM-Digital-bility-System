@@ -2,7 +2,10 @@ use crate::{
     error::AppError,
     middleware::auth::require_role,
     models::{
-        tenant::{sanitize_tenant, Tenant, TenantLetterhead},
+        tenant::{
+            sanitize_letterhead_template, sanitize_tenant, LetterheadTemplate, Tenant,
+            TenantLetterhead,
+        },
         user::{sanitize_user, Role, User, UserRecord},
     },
     state::AppState,
@@ -76,6 +79,8 @@ impl From<LetterheadInput> for TenantLetterhead {
     }
 }
 
+const VALID_FORMATS: [&str; 2] = ["ahm", "kgn"];
+
 #[derive(Debug, Deserialize)]
 pub struct CreateTenantRequest {
     pub name: String,
@@ -83,6 +88,9 @@ pub struct CreateTenantRequest {
     #[serde(rename = "monthlyFee")]
     pub monthly_fee: Option<f64>,
     pub letterhead: LetterheadInput,
+    /// Which printed bilty layout this tenant uses. Defaults to "ahm" (the
+    /// original layout) when omitted.
+    pub format: Option<String>,
 }
 
 /// POST /api/tenants — platform-owner only. Creates a tenant and its
@@ -106,6 +114,11 @@ pub async fn create_tenant(
         return Err(bad_request("Slug must be non-empty and alphanumeric"));
     }
 
+    let format = body.format.unwrap_or_else(|| "ahm".to_string());
+    if !VALID_FORMATS.contains(&format.as_str()) {
+        return Err(bad_request("Unknown bilty format"));
+    }
+
     let tenants = state.db.collection::<Tenant>("tenants");
     if tenants.find_one(doc! { "slug": &slug }).await?.is_some() {
         return Err(bad_request("A tenant with that slug already exists"));
@@ -122,6 +135,7 @@ pub async fn create_tenant(
         trial_ends_at: None,
         subscription_paid_until: None,
         letterhead: body.letterhead.into(),
+        format,
         created_at: Some(BsonDateTime::now()),
     };
     tenants.insert_one(&tenant).await?;
@@ -135,6 +149,86 @@ pub async fn create_tenant(
             "inviteUrl": invite_url,
         })),
     ))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateLetterheadTemplateRequest {
+    pub name: String,
+    pub letterhead: LetterheadInput,
+}
+
+/// POST /api/tenants/templates — platform-owner only. Saves a named
+/// letterhead (e.g. a transporter already onboarded once) for reuse when
+/// creating future tenants, instead of retyping the same details.
+pub async fn create_letterhead_template(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+    Json(body): Json<CreateLetterheadTemplateRequest>,
+) -> Result<impl IntoResponse, AppError> {
+    if !is_platform_owner(&current_user) {
+        return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
+    }
+
+    let name = body.name.trim().to_string();
+    if name.is_empty() {
+        return Err(bad_request("Template name is required"));
+    }
+
+    let template = LetterheadTemplate {
+        id: ObjectId::new(),
+        name,
+        letterhead: body.letterhead.into(),
+        created_at: Some(BsonDateTime::now()),
+    };
+    state
+        .db
+        .collection::<LetterheadTemplate>("letterhead_templates")
+        .insert_one(&template)
+        .await?;
+
+    Ok((StatusCode::CREATED, Json(sanitize_letterhead_template(&template))))
+}
+
+/// GET /api/tenants/templates — platform-owner only.
+pub async fn list_letterhead_templates(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+) -> Result<impl IntoResponse, AppError> {
+    if !is_platform_owner(&current_user) {
+        return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
+    }
+
+    let cursor = state
+        .db
+        .collection::<LetterheadTemplate>("letterhead_templates")
+        .find(doc! {})
+        .sort(doc! { "createdAt": -1 })
+        .await?;
+    let templates: Vec<LetterheadTemplate> = cursor.try_collect().await?;
+
+    Ok(Json(
+        templates.iter().map(sanitize_letterhead_template).collect::<Vec<_>>(),
+    ))
+}
+
+/// DELETE /api/tenants/templates/:id — platform-owner only.
+pub async fn delete_letterhead_template(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, AppError> {
+    if !is_platform_owner(&current_user) {
+        return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
+    }
+
+    let object_id = ObjectId::parse_str(&id).map_err(|_| bad_request("Invalid template id"))?;
+    state
+        .db
+        .collection::<LetterheadTemplate>("letterhead_templates")
+        .delete_one(doc! { "_id": object_id })
+        .await?;
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// GET /api/tenants — platform-owner only. List every tenant with its
@@ -269,6 +363,7 @@ pub async fn accept_invite(
 
     let mut public_user = sanitize_user(&user);
     public_user.tenant_letterhead = Some(tenant.letterhead.clone());
+    public_user.tenant_format = Some(tenant.format.clone());
 
     Ok(Json(json!({
         "token": token,

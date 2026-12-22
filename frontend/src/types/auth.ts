@@ -31,6 +31,9 @@ export interface AuthUser {
     bankIfsc: string;
     bankBranch: string;
   } | null;
+  /** Which printed bilty layout this user's tenant uses ("ahm" or "kgn").
+   *  `undefined` for the platform's own (AHM) account. */
+  tenantFormat?: string;
 }
 
 export interface AuthPayload {

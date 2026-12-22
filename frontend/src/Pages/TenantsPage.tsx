@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import { createTenant, listTenants, type Tenant } from "../api/tenantsApi";
+import {
+  createTenant,
+  listTenants,
+  listLetterheadTemplates,
+  createLetterheadTemplate,
+  deleteLetterheadTemplate,
+  type Tenant,
+  type LetterheadTemplate,
+} from "../api/tenantsApi";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { getApiErrorMessage } from "../utils/apiError";
@@ -33,6 +41,12 @@ const TenantsPage: React.FC = () => {
   const [slug, setSlug] = useState("");
   const [monthlyFee, setMonthlyFee] = useState("1000");
   const [letterhead, setLetterhead] = useState(emptyLetterhead);
+  const [format, setFormat] = useState("ahm");
+
+  const [templates, setTemplates] = useState<LetterheadTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -46,10 +60,28 @@ const TenantsPage: React.FC = () => {
     }
   };
 
+  const loadTemplates = async () => {
+    try {
+      const response = await listLetterheadTemplates();
+      setTemplates(response.data);
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to load letterhead templates"));
+    }
+  };
+
   useEffect(() => {
     load();
+    loadTemplates();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const applyTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const template = templates.find((t) => t.id === templateId);
+    if (template) {
+      setLetterhead(template.letterhead);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -60,18 +92,42 @@ const TenantsPage: React.FC = () => {
         slug,
         monthlyFee: monthlyFee ? Number(monthlyFee) : undefined,
         letterhead,
+        format,
       });
+      if (saveAsTemplate) {
+        const templateName = newTemplateName.trim() || name;
+        try {
+          await createLetterheadTemplate({ name: templateName, letterhead });
+          await loadTemplates();
+        } catch (err) {
+          showError(getApiErrorMessage(err, "Tenant created, but saving the template failed"));
+        }
+      }
       showSuccess(`Tenant created. Invite link: ${response.data.inviteUrl}`);
       setShowForm(false);
       setName("");
       setSlug("");
       setMonthlyFee("1000");
       setLetterhead(emptyLetterhead);
+      setFormat("ahm");
+      setSelectedTemplateId("");
+      setSaveAsTemplate(false);
+      setNewTemplateName("");
       await load();
     } catch (err) {
       showError(getApiErrorMessage(err, "Failed to create tenant"));
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (id: string) => {
+    try {
+      await deleteLetterheadTemplate(id);
+      if (selectedTemplateId === id) setSelectedTemplateId("");
+      await loadTemplates();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to delete template"));
     }
   };
 
@@ -147,11 +203,45 @@ const TenantsPage: React.FC = () => {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Bilty format (printed layout)
+                </label>
+                <select
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="ahm">AHM Classic</option>
+                  <option value="kgn">KGN Style</option>
+                </select>
+              </div>
             </div>
 
             <h3 className="pt-2 text-sm font-semibold text-slate-900">
               Letterhead (printed on this tenant's bilties)
             </h3>
+
+            {templates.length > 0 ? (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Use a saved template
+                </label>
+                <select
+                  value={selectedTemplateId}
+                  onChange={(e) => applyTemplate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm sm:w-1/2"
+                >
+                  <option value="">— Fill in manually —</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
             <div className="grid gap-4 sm:grid-cols-2">
               {(
                 [
@@ -178,6 +268,25 @@ const TenantsPage: React.FC = () => {
               ))}
             </div>
 
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={saveAsTemplate}
+                  onChange={(e) => setSaveAsTemplate(e.target.checked)}
+                />
+                Save this letterhead as a new template
+              </label>
+              {saveAsTemplate ? (
+                <input
+                  value={newTemplateName}
+                  onChange={(e) => setNewTemplateName(e.target.value)}
+                  placeholder={`Template name (defaults to "${name || "tenant name"}")`}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm sm:w-72"
+                />
+              ) : null}
+            </div>
+
             <button
               type="submit"
               disabled={isSaving}
@@ -186,6 +295,26 @@ const TenantsPage: React.FC = () => {
               {isSaving ? "Creating..." : "Create tenant"}
             </button>
           </form>
+        ) : null}
+
+        {templates.length > 0 ? (
+          <div className="card mt-6 p-6">
+            <h2 className="text-sm font-semibold text-slate-900">Saved letterhead templates</h2>
+            <ul className="mt-3 divide-y divide-slate-100">
+              {templates.map((t) => (
+                <li key={t.id} className="flex items-center justify-between py-2 text-sm">
+                  <span className="text-slate-700">{t.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTemplate(t.id)}
+                    className="text-red-600 underline"
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
 
         <div className="card mt-6 overflow-x-auto p-0">
@@ -199,6 +328,7 @@ const TenantsPage: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Slug</th>
+                  <th className="px-4 py-3">Format</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Fee</th>
                   <th className="px-4 py-3">Invite link</th>
@@ -209,6 +339,7 @@ const TenantsPage: React.FC = () => {
                   <tr key={t.id} className="border-b border-slate-100">
                     <td className="px-4 py-3 font-medium text-slate-900">{t.name}</td>
                     <td className="px-4 py-3">{t.slug}</td>
+                    <td className="px-4 py-3 uppercase">{t.format}</td>
                     <td className="px-4 py-3">
                       {t.locked ? (
                         <span className="rounded-pill bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">

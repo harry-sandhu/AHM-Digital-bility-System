@@ -57,23 +57,25 @@ h1, h2, h3 {
     pointer-events: none;
 }
 
-/* Phones use the stacked mobile form; the document layout still has to
-   exist (off-screen) so it can be printed. */
-@media (max-width: 1023.98px) {
-    .print-pages {
-        position: fixed;
-        left: -99999px;
-        top: 0;
-        width: 210mm;
-        min-width: 0;
-        visibility: hidden;
-        pointer-events: none;
-    }
+/* The KGN paper book page prints sideways (its content is landscape even
+   though the physical page is a portrait-bound book), so this format's
+   printed pages use a landscape sheet instead of the default portrait A4. */
+.print-only-copy.print-page-landscape {
+    width: 297mm;
+    height: 210mm;
 }
 
 @media print {
     @page {
         size: A4 portrait;
+        margin: 0;
+    }
+
+    /* Named landscape page for the KGN format (see .print-page-landscape
+       below): Chromium picks this up via the `page` property so only those
+       sheets print sideways while every other format stays portrait. */
+    @page kgn-landscape {
+        size: A4 landscape;
         margin: 0;
     }
 
@@ -83,6 +85,8 @@ h1, h2, h3 {
        content silently spills over into a blank trailing page. */
     .page-shell {
         min-height: 0 !important;
+        background: white !important;
+        background-image: none !important;
     }
 
     /* BiltyPage.tsx wraps the actual <form> in its own un-reset container
@@ -245,6 +249,14 @@ h1, h2, h3 {
     .print-page:last-child {
         break-after: auto !important;
         page-break-after: auto !important;
+    }
+
+    .print-page.print-page-landscape {
+        page: kgn-landscape;
+        width: 297mm !important;
+        height: 210mm !important;
+        max-width: 297mm !important;
+        max-height: 210mm !important;
     }
 
     .print-bilty-page * {
