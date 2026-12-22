@@ -3,9 +3,12 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import TermsDocument from "../components/TermsDocument";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
+import { useAuth } from "../context/AuthContext";
+import { hasActiveBiltyAccess } from "../utils/biltyAccess";
 
 const BiltyTermsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [accepted, setAccepted] = useState(false);
 
   const handleContinue = () => {
@@ -14,7 +17,10 @@ const BiltyTermsPage: React.FC = () => {
     }
 
     sessionStorage.setItem(BILTY_TERMS_ACCEPTED_KEY, "true");
-    navigate("/bilty/payment");
+    // Tenants (and anyone else already exempt) never see the per-bilty
+    // payment screen at all - it would just be a pointless pass-through for
+    // them, since they never get charged per bilty.
+    navigate(hasActiveBiltyAccess(user) ? "/bilty" : "/bilty/payment");
   };
 
   return (

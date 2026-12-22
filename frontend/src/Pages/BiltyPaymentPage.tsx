@@ -42,14 +42,13 @@ const BiltyPaymentPage: React.FC = () => {
     return <Navigate to="/bilty/terms" replace />;
   }
 
-  const handleContinue = async () => {
-    // Already exempt or still within today's paid window — nothing to
-    // charge, so skip straight to the bilty instead of re-purchasing.
-    if (hasActivePayment) {
-      navigate("/bilty");
-      return;
-    }
+  // Tenants (and anyone else already exempt) never pay per bilty - showing
+  // them this screen at all would just be a pointless pass-through.
+  if (hasActivePayment) {
+    return <Navigate to="/bilty" replace />;
+  }
 
+  const handleContinue = async () => {
     if (!hasValidFreightAmount) {
       showError("Enter a valid freight amount greater than zero.");
       return;
