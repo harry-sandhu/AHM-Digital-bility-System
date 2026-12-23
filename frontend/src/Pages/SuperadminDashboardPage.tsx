@@ -105,12 +105,12 @@ const SuperadminDashboardPage: React.FC = () => {
   };
 
   const handleDelete = async (range: NumberRange) => {
-    if (range.nextNumber !== range.rangeStart) {
-      showError("A range can only be deleted before it issues its first number.");
-      return;
-    }
+    const alreadyIssued = range.nextNumber !== range.rangeStart;
+    const confirmMessage = alreadyIssued
+      ? "This range has already issued numbers, but any bilties made with them are unaffected either way - delete it anyway?"
+      : "Delete this number range?";
 
-    if (!window.confirm("Delete this number range?")) {
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
@@ -213,11 +213,9 @@ const SuperadminDashboardPage: React.FC = () => {
           Activate
         </button>
       )}
-      {range.nextNumber === range.rangeStart ? (
-        <button type="button" onClick={() => void handleDelete(range)} className="rounded-full border border-danger-100 px-3 py-2 text-xs font-semibold text-danger-600">
-          Delete
-        </button>
-      ) : null}
+      <button type="button" onClick={() => void handleDelete(range)} className="rounded-full border border-danger-100 px-3 py-2 text-xs font-semibold text-danger-600">
+        Delete
+      </button>
     </div>
   );
 

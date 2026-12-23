@@ -500,15 +500,19 @@ pub async fn delete_range(
     let collection = state.db.collection::<NumberRange>("numberranges");
     let mut owned_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
     owned_filter.insert("_id", object_id);
-    let range = collection
+    collection
         .find_one(owned_filter)
         .await?
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Number range not found"))?;
 
-    if range.next_number != range.range_start {
-        return Err(bad_request("This range has issued numbers. Deactivate it instead"));
-    }
-
+    // A range can be deleted regardless of whether it has already issued
+    // numbers — a bilty never stores a reference to the range it came from,
+    // so this never touches or orphans an existing bilty. The only
+    // consequence is that `delete_bilty`'s "was this a mid-sequence gap?"
+    // lookup (by number bounds) will no longer find this range if a bilty
+    // issued from it is deleted later; that lookup already treats a missing
+    // range as a no-op, and duplicate-number protection is enforced
+    // separately by checking real bilty records, not range metadata.
     collection.delete_one(doc! { "_id": object_id }).await?;
 
     Ok(Json(json!({ "message": "Number range deleted successfully" })))
