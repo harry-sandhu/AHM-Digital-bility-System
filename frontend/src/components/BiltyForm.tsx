@@ -789,7 +789,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
                 ? "Preparing bilty workspace..."
                 : `${isEditMode ? "Consignment no" : "Reserved consignment no"}: ${formData.consignmentNo || "—"}`}
             </p>
-            {deadlineAt && !isLocked ? (
+            {deadlineAt && !isLocked && !isStructurallyPaymentExempt(user) ? (
               <p className="mt-1 text-sm font-medium text-accent-700">
                 {isSuperadmin && new Date(deadlineAt).getTime() <= now
                   ? "Deadline passed — superadmin edit."

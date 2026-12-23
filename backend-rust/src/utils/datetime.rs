@@ -29,3 +29,14 @@ pub fn is_past_deadline(deadline: Option<DateTime<Utc>>) -> bool {
         Some(deadline) => deadline < Utc::now(),
     }
 }
+
+/// A tenant's bilty has no deadline concept at all — that mechanism exists
+/// solely to enforce AHM's own daily per-bilty payment window, and a tenant
+/// pays a platform subscription instead. `None` can't be used to mean "no
+/// expiry" here, since `is_past_deadline(None)` is fail-closed (already
+/// past); a date far enough out effectively never expires while keeping
+/// every other deadline-based check (`computed_status`, `update_bilty`'s
+/// edit lock) working unchanged.
+pub fn no_real_deadline() -> DateTime<Utc> {
+    Utc::now() + chrono::Duration::days(365 * 50)
+}

@@ -81,8 +81,14 @@ pub(super) async fn create_bilty_with_number(
     // such gate (a superadmin reissuing a number isn't "buying" access), so
     // a stale past expiry is treated the same as missing one here rather
     // than producing a bilty that's already expired at creation.
+    //
+    // A tenant's bilty never falls under AHM's daily per-bilty payment
+    // window at all (they pay a platform subscription instead), so it
+    // never gets today's midnight as its default deadline - only a real,
+    // currently-active paid window (checked above) can set one.
     let expires_at = match expires_at_chrono {
         Some(dt) if dt > Utc::now() => dt,
+        _ if current_user.tenant_id.is_some() => no_real_deadline(),
         _ => indian_midnight_deadline(Utc::now()),
     };
 

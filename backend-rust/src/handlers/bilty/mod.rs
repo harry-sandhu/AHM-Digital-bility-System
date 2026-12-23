@@ -22,7 +22,7 @@ use crate::{
     state::AppState,
     utils::{
         bill_extraction::extract_bill_fields,
-        datetime::{indian_midnight_deadline, is_past_deadline},
+        datetime::{indian_midnight_deadline, is_past_deadline, no_real_deadline},
         number_allocation::{
             allocate_consignment_number, has_higher_used_number, reset_range_to_first_available,
             AllocationError, NO_CONSIGNMENT_NUMBERS_ERROR,
