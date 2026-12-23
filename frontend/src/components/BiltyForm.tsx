@@ -28,6 +28,7 @@ import {
 } from "../types/biltyForm";
 import type { Suggestion } from "../utils/suggest";
 import { clearBiltyDraft, readBiltyDraft, writeBiltyDraft } from "../utils/biltyDraft";
+import { isStructurallyPaymentExempt } from "../utils/biltyAccess";
 
 const formatDeadlineTime = (deadline?: string | null) => {
   if (!deadline) {
@@ -281,7 +282,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
           basisOfBooking: storedDraft.formData.basisOfBooking || "To Pay",
           freight:
             storedDraft.formData.freight ||
-            (typeof user.biltyAccessFreightAmount === "number"
+            (!isStructurallyPaymentExempt(user) && typeof user.biltyAccessFreightAmount === "number"
               ? String(user.biltyAccessFreightAmount)
               : ""),
           bookingClerk: storedDraft.formData.bookingClerk || user.name || "",
@@ -324,7 +325,7 @@ const BiltyForm: React.FC<{ editBiltyId?: string }> = ({ editBiltyId }) => {
             biltyNumber: response.data.biltyNumber,
             consignmentNo: String(response.data.consignmentNo),
             freight:
-              typeof user.biltyAccessFreightAmount === "number"
+              !isStructurallyPaymentExempt(user) && typeof user.biltyAccessFreightAmount === "number"
                 ? String(user.biltyAccessFreightAmount)
                 : prev.freight,
             bookingClerk: prev.bookingClerk || user.name || "",

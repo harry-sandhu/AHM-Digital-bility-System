@@ -25,3 +25,17 @@ export const hasActiveBiltyAccess = (
   const deadline = user.biltyAccessExpiresAt ? new Date(user.biltyAccessExpiresAt) : null;
   return Boolean(deadline && deadline.getTime() >= Date.now());
 };
+
+/**
+ * Whether this user never goes through the live per-bilty payment screen at
+ * all (as opposed to currently having an unexpired paid window, which
+ * `hasActiveBiltyAccess` also covers for a normal paying user). Distinct
+ * from that check because `biltyAccessFreightAmount` is only ever fresh for
+ * someone who actually just paid - for a structurally exempt user it's a
+ * frozen leftover from whenever it was last set, so callers that would
+ * otherwise carry that value forward (e.g. pre-filling a new bilty's
+ * freight field) need to know specifically not to for this group.
+ */
+export const isStructurallyPaymentExempt = (
+  user: Pick<AuthUser, "role" | "paymentExempt" | "tenantLetterhead"> | null | undefined
+) => Boolean(user && (user.role === "superadmin" || user.paymentExempt || user.tenantLetterhead));
