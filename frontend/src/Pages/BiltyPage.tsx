@@ -15,12 +15,15 @@ const BiltyPage: React.FC = () => {
   // Which of the three exemption paths applies, for the on-screen reason —
   // `isExempt` alone can't tell them apart, and a tenant user or superadmin
   // otherwise gets no explanation at all for why they skipped payment.
+  // `tenantLetterhead` is checked first: a tenant's own superadmin role
+  // still means "this tenant's account", not AHM's platform superadmin, so
+  // the tenant-specific reason must win over the generic superadmin one.
   const exemptionReason = !user
     ? null
-    : user.role === "superadmin"
-      ? "As super admin, you don't need to pay for bilty access."
-      : user.tenantLetterhead
-        ? "Your company's subscription covers bilty creation — no per-bilty payment needed."
+    : user.tenantLetterhead
+      ? "Your company's subscription covers bilty creation — no per-bilty payment needed."
+      : user.role === "superadmin"
+        ? "As super admin, you don't need to pay for bilty access."
         : user.paymentExempt && user.paymentExemptVisible
           ? "The super admin has waived the bilty payment requirement for your account."
           : null;
