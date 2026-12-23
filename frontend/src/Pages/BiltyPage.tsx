@@ -4,13 +4,26 @@ import Navbar from "../components/Navbar";
 import BiltyForm from "../components/BiltyForm";
 import { useAuth } from "../context/AuthContext";
 import { BILTY_TERMS_ACCEPTED_KEY } from "../constants/terms";
-import { hasActiveBiltyAccess } from "../utils/biltyAccess";
+import { hasActiveBiltyAccess, isStructurallyPaymentExempt } from "../utils/biltyAccess";
 
 const BiltyPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const hasAcceptedTerms = sessionStorage.getItem(BILTY_TERMS_ACCEPTED_KEY) === "true";
   const hasActivePayment = hasActiveBiltyAccess(user);
+  const isExempt = isStructurallyPaymentExempt(user);
+  // Which of the three exemption paths applies, for the on-screen reason —
+  // `isExempt` alone can't tell them apart, and a tenant user or superadmin
+  // otherwise gets no explanation at all for why they skipped payment.
+  const exemptionReason = !user
+    ? null
+    : user.role === "superadmin"
+      ? "As super admin, you don't need to pay for bilty access."
+      : user.tenantLetterhead
+        ? "Your company's subscription covers bilty creation — no per-bilty payment needed."
+        : user.paymentExempt && user.paymentExemptVisible
+          ? "The super admin has waived the bilty payment requirement for your account."
+          : null;
 
   if (!hasAcceptedTerms) {
     return <Navigate to="/bilty/terms" replace />;
@@ -32,7 +45,10 @@ const BiltyPage: React.FC = () => {
               </p>
               <h1 className="mt-3 text-3xl font-bold text-slate-900">Create and save your bilty</h1>
               <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
-                The bilty layout remains the same as your physical format. After payment and saving, you can print the bilty (original and/or duplicate) followed by one page of terms & conditions.
+                The bilty layout remains the same as your physical format.{" "}
+                {isExempt
+                  ? "After saving, you can print the bilty (original and/or duplicate) followed by one page of terms & conditions."
+                  : "After payment and saving, you can print the bilty (original and/or duplicate) followed by one page of terms & conditions."}
               </p>
             </div>
             <button
@@ -43,9 +59,9 @@ const BiltyPage: React.FC = () => {
             </button>
           </div>
         </div>
-        {user?.paymentExempt && user?.paymentExemptVisible ? (
+        {exemptionReason ? (
           <div className="no-print mb-6 rounded-2xl border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700 shadow-sm">
-            The super admin has waived the bilty payment requirement for your account.
+            {exemptionReason}
           </div>
         ) : null}
         <BiltyForm />

@@ -164,7 +164,7 @@ const UsersPage: React.FC = () => {
               </p>
               <h1 className="mt-3 text-3xl font-bold text-slate-900">All users</h1>
               <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-                Admins and super admins can view all users. Only super admin can disable normal users.
+                Only the super admin can view and manage users.
               </p>
             </div>
             <div className="rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-700">

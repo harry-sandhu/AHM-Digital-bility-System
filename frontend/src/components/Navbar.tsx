@@ -45,6 +45,9 @@ const Navbar: React.FC = () => {
           <div className="rounded-full border border-brand-100 bg-white px-3 py-2 text-right text-xs text-slate-600 shadow-sm">
             <p className="font-semibold text-slate-900">{user?.name}</p>
             <p className="capitalize">{user?.role}</p>
+            {user?.tenantLetterhead ? (
+              <p className="text-[11px] text-slate-400">{user.tenantLetterhead.companyName}</p>
+            ) : null}
           </div>
           <button
             onClick={() => navigate("/")}
