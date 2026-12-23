@@ -99,6 +99,45 @@ async fn find_overlap(
         .is_some())
 }
 
+/// Catches a different, sharper problem than `find_overlap`: that function
+/// only looks at bounds of *active* ranges, so a deactivated range that has
+/// already issued real numbers (e.g. a wrong range caught after some bilties
+/// were made) stops blocking as soon as it's deactivated. Without this
+/// check, creating or extending a range over that same span would let the
+/// new range hand out numbers that already exist on real bilties —
+/// duplicate consignment numbers. This checks every range regardless of
+/// `isActive`, but only the portion of it that was actually issued
+/// (`[rangeStart, nextNumber - 1]`), so an unused range (nothing issued yet)
+/// never blocks anything here.
+async fn find_issued_overlap(
+    db: &Database,
+    tenant_id: Option<ObjectId>,
+    range_start: i64,
+    range_end: i64,
+    exclude_id: Option<ObjectId>,
+) -> mongodb::error::Result<bool> {
+    let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
+    if let Some(id) = exclude_id {
+        filter.insert("_id", doc! { "$ne": id });
+    }
+    filter.insert(
+        "$expr",
+        doc! {
+            "$and": [
+                { "$gt": ["$nextNumber", "$rangeStart"] },
+                { "$lte": ["$rangeStart", range_end] },
+                { "$gte": [{ "$subtract": ["$nextNumber", 1] }, range_start] },
+            ]
+        },
+    );
+
+    Ok(db
+        .collection::<Document>("numberranges")
+        .find_one(filter)
+        .await?
+        .is_some())
+}
+
 async fn user_exists(db: &Database, tenant_id: Option<ObjectId>, user_id: ObjectId) -> mongodb::error::Result<bool> {
     let mut filter = crate::utils::tenant::tenant_filter(tenant_id);
     filter.insert("_id", user_id);
@@ -240,6 +279,12 @@ pub async fn create_range(
 
     if find_overlap(&state.db, current_user.tenant_id, range_start, range_end, None).await? {
         return Err(bad_request("The range overlaps an active range"));
+    }
+
+    if find_issued_overlap(&state.db, current_user.tenant_id, range_start, range_end, None).await? {
+        return Err(bad_request(
+            "This range overlaps numbers already issued by another range",
+        ));
     }
 
     // `label: typeof label === "string" ? label.trim() : undefined` — stored
@@ -401,6 +446,12 @@ pub async fn update_range(
             return Err(bad_request("The range overlaps an active range"));
         }
 
+        if find_issued_overlap(&state.db, current_user.tenant_id, range.range_start, new_range_end, Some(range.id)).await? {
+            return Err(bad_request(
+                "Extending this range would overlap numbers already issued by another range",
+            ));
+        }
+
         range.range_end = new_range_end;
         if range.next_number <= range.range_end {
             range.is_exhausted = false;
@@ -415,6 +466,12 @@ pub async fn update_range(
     if request_set_active_true {
         if find_overlap(&state.db, current_user.tenant_id, range.range_start, range.range_end, Some(range.id)).await? {
             return Err(bad_request("The range overlaps an active range"));
+        }
+
+        if find_issued_overlap(&state.db, current_user.tenant_id, range.range_start, range.range_end, Some(range.id)).await? {
+            return Err(bad_request(
+                "Reactivating this range would overlap numbers already issued by another range",
+            ));
         }
     }
 

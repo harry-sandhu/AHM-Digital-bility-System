@@ -176,6 +176,16 @@ const SuperadminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleActivate = async (range: NumberRange) => {
+    try {
+      await updateRange(range._id, { isActive: true });
+      showSuccess("Number range activated.");
+      await loadDashboard();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to activate number range"));
+    }
+  };
+
   const getUserLabel = (range: NumberRange) => {
     if (!range.userId || typeof range.userId === "string") {
       return range.scope === "master" ? "All users" : "—";
@@ -198,7 +208,11 @@ const SuperadminDashboardPage: React.FC = () => {
         <button type="button" onClick={() => void handleDeactivate(range)} className="rounded-full bg-danger-600 px-3 py-2 text-xs font-semibold text-white">
           Deactivate
         </button>
-      ) : null}
+      ) : (
+        <button type="button" onClick={() => void handleActivate(range)} className="rounded-full bg-success-600 px-3 py-2 text-xs font-semibold text-white">
+          Activate
+        </button>
+      )}
       {range.nextNumber === range.rangeStart ? (
         <button type="button" onClick={() => void handleDelete(range)} className="rounded-full border border-danger-100 px-3 py-2 text-xs font-semibold text-danger-600">
           Delete

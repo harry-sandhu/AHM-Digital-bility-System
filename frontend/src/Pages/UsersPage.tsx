@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/Navbar";
-import { disableUserAccount, getAllUsers, setPaymentExempt } from "../api/usersApi";
+import { disableUserAccount, enableUserAccount, getAllUsers, setPaymentExempt } from "../api/usersApi";
 import { assignUserToGroup, createGroup, getAllGroups } from "../api/groupsApi";
 import type { Group } from "../api/groupsApi";
 import { useAuth } from "../context/AuthContext";
@@ -90,6 +90,16 @@ const UsersPage: React.FC = () => {
       await loadUsers();
     } catch (err) {
       showError(getApiErrorMessage(err, "Failed to disable user"));
+    }
+  };
+
+  const handleEnable = async (id: string) => {
+    try {
+      await enableUserAccount(id);
+      showSuccess("User enabled successfully.");
+      await loadUsers();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to enable user"));
     }
   };
 
@@ -241,10 +251,7 @@ const UsersPage: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {users.map((item) => {
                       const id = item._id || item.id || "";
-                      const canDisable =
-                        user?.role === "superadmin" &&
-                        item.role === "user" &&
-                        item.isActive;
+                      const canToggle = user?.role === "superadmin" && item.role === "user";
 
                       return (
                         <tr key={id} className="hover:bg-slate-50/70">
@@ -288,13 +295,22 @@ const UsersPage: React.FC = () => {
                             </td>
                           ) : null}
                           <td className="px-5 py-4">
-                            {canDisable ? (
-                              <button
-                                onClick={() => handleDisable(id)}
-                                className="rounded-full bg-danger-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-danger-700"
-                              >
-                                Disable User
-                              </button>
+                            {canToggle ? (
+                              item.isActive ? (
+                                <button
+                                  onClick={() => handleDisable(id)}
+                                  className="rounded-full bg-danger-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-danger-700"
+                                >
+                                  Disable User
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleEnable(id)}
+                                  className="rounded-full bg-success-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-success-700"
+                                >
+                                  Enable User
+                                </button>
+                              )
                             ) : (
                               <span className="text-slate-400">—</span>
                             )}
@@ -309,10 +325,7 @@ const UsersPage: React.FC = () => {
               <div className="space-y-4 lg:hidden">
                 {users.map((item) => {
                   const id = item._id || item.id || "";
-                  const canDisable =
-                    user?.role === "superadmin" &&
-                    item.role === "user" &&
-                    item.isActive;
+                  const canToggle = user?.role === "superadmin" && item.role === "user";
 
                   return (
                     <div key={id} className="rounded-card border border-slate-200 bg-white p-4 shadow-sm">
@@ -354,13 +367,22 @@ const UsersPage: React.FC = () => {
                       {isSuperadmin && item.role === "admin" ? (
                         <div className="mt-3">{renderPaymentExemptControls(item)}</div>
                       ) : null}
-                      {canDisable ? (
-                        <button
-                          onClick={() => handleDisable(id)}
-                          className="mt-3 w-full rounded-full bg-danger-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-danger-700"
-                        >
-                          Disable User
-                        </button>
+                      {canToggle ? (
+                        item.isActive ? (
+                          <button
+                            onClick={() => handleDisable(id)}
+                            className="mt-3 w-full rounded-full bg-danger-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-danger-700"
+                          >
+                            Disable User
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleEnable(id)}
+                            className="mt-3 w-full rounded-full bg-success-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-success-700"
+                          >
+                            Enable User
+                          </button>
+                        )
                       ) : null}
                     </div>
                   );

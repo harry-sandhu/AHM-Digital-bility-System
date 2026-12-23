@@ -214,3 +214,39 @@ pub async fn disable_user(
 
     Ok(Json(json!({ "message": "User disabled successfully" })))
 }
+
+/// PATCH /api/users/:id/enable — superadmin only. Re-activates a normal user
+/// previously disabled via `disable_user`; there was previously no way back
+/// from a disable at all.
+pub async fn enable_user(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, AppError> {
+    require_role(&current_user, &[Role::Superadmin])?;
+
+    let object_id =
+        ObjectId::parse_str(&id).map_err(|_| AppError::internal("Failed to enable user"))?;
+
+    let users = state.db.collection::<UserRecord>("users");
+    let mut target_filter = crate::utils::tenant::tenant_filter(current_user.tenant_id);
+    target_filter.insert("_id", object_id);
+    let target = users
+        .find_one(target_filter)
+        .await?
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
+
+    if target.role != Role::User {
+        return Err(bad_request("Only normal users can be enabled"));
+    }
+
+    if target.is_active {
+        return Err(bad_request("User is already active"));
+    }
+
+    users
+        .update_one(doc! { "_id": object_id }, doc! { "$set": { "isActive": true } })
+        .await?;
+
+    Ok(Json(json!({ "message": "User enabled successfully" })))
+}
