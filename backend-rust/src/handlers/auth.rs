@@ -96,12 +96,16 @@ pub async fn login(
         ));
     }
 
-    // Login is paused for the platform's own (AHM) non-superadmin accounts
-    // until OTP verification and payment are wired up there; same ordering
-    // rationale as the is_active check above. This does not apply to a
-    // tenant's own users (any role) — a sold-to transporter's admins/users
-    // are a separate, already-working product, not gated on AHM's OTP work.
-    if user.role != Role::Superadmin && user.tenant_id.is_none() {
+    // Login is paused for the platform's own (AHM) self-signup "User" role
+    // accounts until OTP verification and payment are wired up there — same
+    // ordering rationale as the is_active check above. AHM admins are
+    // exempt: they're always created by the superadmin via Create Admin
+    // (users.rs), never through self-signup, so they were never actually
+    // part of the thing this pause protects against — register() below
+    // stays blocked regardless. Does not apply to a tenant's own users (any
+    // role) — a sold-to transporter's admins/users are a separate,
+    // already-working product, not gated on AHM's OTP work.
+    if user.role == Role::User && user.tenant_id.is_none() {
         return Err(AppError::new(
             StatusCode::FORBIDDEN,
             "Login is temporarily paused while we add phone verification and payments. Please check back soon.",
