@@ -7,6 +7,7 @@ import {
   listLetterheadTemplates,
   createLetterheadTemplate,
   deleteLetterheadTemplate,
+  deleteTenant,
   type Tenant,
   type LetterheadTemplate,
 } from "../api/tenantsApi";
@@ -131,6 +132,24 @@ const TenantsPage: React.FC = () => {
     }
   };
 
+  const handleDeleteTenant = async (tenant: Tenant) => {
+    const typed = window.prompt(
+      `This permanently deletes "${tenant.name}" and ALL of its data — every user, bilty, contact, group and number range under it. This cannot be undone.\n\nType the tenant's slug "${tenant.slug}" to confirm:`
+    );
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== tenant.slug.toUpperCase()) {
+      showError("Slug didn't match — tenant not deleted");
+      return;
+    }
+    try {
+      await deleteTenant(tenant.id);
+      showSuccess(`Tenant "${tenant.name}" deleted`);
+      await load();
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to delete tenant"));
+    }
+  };
+
   const copyLink = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
@@ -245,21 +264,21 @@ const TenantsPage: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-2">
               {(
                 [
-                  ["companyName", "Company name"],
-                  ["address", "Address"],
-                  ["phoneNumbers", "Phone number(s)"],
-                  ["gstin", "GSTIN"],
-                  ["pan", "PAN"],
-                  ["email", "Email"],
-                  ["bankAccountNo", "Bank A/c No."],
-                  ["bankIfsc", "Bank IFSC"],
-                  ["bankBranch", "Bank branch"],
+                  ["companyName", "Company name", true],
+                  ["address", "Address", true],
+                  ["phoneNumbers", "Phone number(s)", true],
+                  ["gstin", "GSTIN", true],
+                  ["pan", "PAN", true],
+                  ["email", "Email (optional)", false],
+                  ["bankAccountNo", "Bank A/c No. (optional)", false],
+                  ["bankIfsc", "Bank IFSC (optional)", false],
+                  ["bankBranch", "Bank branch (optional)", false],
                 ] as const
-              ).map(([field, label]) => (
+              ).map(([field, label, isRequired]) => (
                 <div key={field}>
                   <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
                   <input
-                    required
+                    required={isRequired}
                     value={letterhead[field]}
                     onChange={(e) => setLetterhead((prev) => ({ ...prev, [field]: e.target.value }))}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
@@ -332,6 +351,7 @@ const TenantsPage: React.FC = () => {
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Fee</th>
                   <th className="px-4 py-3">Invite link</th>
+                  <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
@@ -368,6 +388,15 @@ const TenantsPage: React.FC = () => {
                           Copy link
                         </button>
                       )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteTenant(t)}
+                        className="text-red-600 underline"
+                      >
+                        Delete
+                      </button>
                     </td>
                   </tr>
                 ))}

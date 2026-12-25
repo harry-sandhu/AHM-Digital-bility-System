@@ -22,7 +22,7 @@ use axum::{
     Json,
 };
 use futures_util::TryStreamExt;
-use mongodb::bson::{doc, oid::ObjectId, DateTime as BsonDateTime};
+use mongodb::bson::{doc, oid::ObjectId, DateTime as BsonDateTime, Document};
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -227,6 +227,46 @@ pub async fn delete_letterhead_template(
         .collection::<LetterheadTemplate>("letterhead_templates")
         .delete_one(doc! { "_id": object_id })
         .await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// DELETE /api/tenants/:id — platform-owner only. Permanently removes the
+/// tenant and every record scoped to it: users, bilties, contacts, groups,
+/// number ranges, quarantined deleted numbers, and its bilty-number counter
+/// (keyed by slug, not tenant id). There is no undo once this runs — the
+/// frontend makes the caller type the tenant's slug back to confirm.
+pub async fn delete_tenant(
+    State(state): State<Arc<AppState>>,
+    current_user: UserRecord,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, AppError> {
+    if !is_platform_owner(&current_user) {
+        return Err(AppError::new(StatusCode::FORBIDDEN, "Access denied"));
+    }
+
+    let object_id = ObjectId::parse_str(&id).map_err(|_| bad_request("Invalid tenant id"))?;
+    let tenants = state.db.collection::<Tenant>("tenants");
+    let tenant = tenants
+        .find_one(doc! { "_id": object_id })
+        .await?
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Tenant not found"))?;
+
+    for collection in ["users", "bilties", "contacts", "groups", "numberranges", "deletednumbers"] {
+        state
+            .db
+            .collection::<Document>(collection)
+            .delete_many(doc! { "tenantId": object_id })
+            .await?;
+    }
+    // Counters are keyed "{slug}-{year}" (see generate_bilty), so match by
+    // prefix rather than an exact slug equality.
+    state
+        .db
+        .collection::<Document>("biltycounters")
+        .delete_many(doc! { "prefix": { "$regex": format!("^{}-", regex::escape(&tenant.slug)) } })
+        .await?;
+    tenants.delete_one(doc! { "_id": object_id }).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }

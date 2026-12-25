@@ -43,6 +43,8 @@ export const createTenant = (data: {
   format?: string;
 }) => axiosInstance.post<{ tenant: Tenant; inviteUrl: string }>("/tenants", data);
 
+export const deleteTenant = (id: string) => axiosInstance.delete(`/tenants/${id}`);
+
 export const getTenantInvite = (token: string) =>
   axiosInstance.get<{ tenantName: string }>(`/tenants/invite/${token}`);
 

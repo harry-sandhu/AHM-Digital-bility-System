@@ -12,6 +12,7 @@ use std::sync::Arc;
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(handlers::list_tenants).post(handlers::create_tenant))
+        .route("/{id}", delete(handlers::delete_tenant))
         .route(
             "/templates",
             get(handlers::list_letterhead_templates).post(handlers::create_letterhead_template),
