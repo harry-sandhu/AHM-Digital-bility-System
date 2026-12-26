@@ -72,5 +72,13 @@ pub async fn delete_bilty(
         }
     }
 
+    // This deletion can be exactly what makes an *earlier* quarantined
+    // number stale (e.g. delete 7256 while 7257 still exists → 7256 is
+    // quarantined as a genuine gap; later deleting 7257 too means nothing
+    // is issued above 7256 anymore, so it should go back to normal
+    // auto-allocation instead of staying blocked forever). The boot-time
+    // sweep alone doesn't catch this mid-session, so re-run it here too.
+    cleanup_stale_deleted_numbers(&state.db).await?;
+
     Ok(Json(json!({ "message": "Bilty deleted successfully" })))
 }
